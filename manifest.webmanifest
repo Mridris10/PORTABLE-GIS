@@ -1,0 +1,19 @@
+{
+  "name": "GIS Idris — Vector GIS Workstation",
+  "short_name": "GIS Idris",
+  "description": "A mobile-friendly vector GIS workstation for Nigerian students and GIS practitioners.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e0e5ea",
+  "theme_color": "#17324d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
