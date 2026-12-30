@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GIS Idris — GIS Workstation</title>
+<meta name="theme-color" content="#17324d">
+<meta name="description" content="A mobile-friendly vector GIS workstation for Nigerian students and GIS practitioners.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
 <style>
@@ -59,7 +65,7 @@ body.layout-mode.neatline-clip #map, body.layout-mode.neatline-clip #layoutTitle
 #insertGridOverlay{background:none!important;overflow:hidden}
 #insertGridOverlay svg{display:block;width:100%;height:100%;overflow:hidden;pointer-events:none}
 .leaflet-control-scale-line{font-size:10px}
-.leaflet-control-attribution{display:none!important}
+/* Keep map-provider attribution visible for licensing compliance. */
 /* Layout view = what you export: no zoom buttons on the page or inset maps */
 body.layout-mode .leaflet-control-zoom{display:none!important}
 body.layout-mode #layoutTitleOverlay,body.layout-mode #layoutLegendOverlay,body.layout-mode #layoutNorthOverlay,body.layout-mode #insertFrameOverlay,body.layout-mode #insertGridOverlay{pointer-events:auto!important;cursor:move;user-select:none}
@@ -152,7 +158,7 @@ button, input, select, label.wbtn { pointer-events: auto; }
 .inset-map-head{height:23px;flex:0 0 23px;background:#e9f0e8;color:#203b2c;font:600 11px Arial,sans-serif;padding:4px 6px;box-sizing:border-box;cursor:move;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #536575;user-select:none}
 .inset-map-head .inset-close{border:0;background:transparent;padding:0 3px;width:auto;color:#8b2525;font-weight:bold;font-size:13px;line-height:14px}
 .inset-map-canvas{flex:1;min-height:0;width:100%;background:#e1e7e9}
-.inset-map-box .leaflet-control-attribution{display:none!important}
+
 @media print{.inset-map-box{box-shadow:none}}
 
 /* Final clickability repair: layout decorations must not intercept map or toolbar input. */
@@ -384,7 +390,7 @@ const fromWGS=(crs,lng,lat)=>crs==='EPSG:4326'?[lng,lat]:proj4('EPSG:4326',crs,[
 const toWGS=(crs,x,y)=>crs==='EPSG:4326'?[x,y]:proj4(crs,'EPSG:4326',[x,y]);
 
 /* ---------- Map ---------- */
-const map=L.map('map',{preferCanvas:true,attributionControl:false,zoomDelta:0.5,zoomSnap:0.25,wheelPxPerZoomLevel:240,maxZoom:17}).setView([9.1,8.6],6);
+const map=L.map('map',{preferCanvas:true,attributionControl:true,zoomDelta:0.5,zoomSnap:0.25,wheelPxPerZoomLevel:240,maxZoom:17}).setView([9.1,8.6],6);
 const basemaps={
  satellite:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:17,attribution:'Tiles © Esri'}),
  terrain:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:17,attribution:'Tiles © Esri'}), none:null
@@ -1316,4 +1322,13 @@ window.addEventListener('error', function(ev) {
   } catch (_) {}
 });
 
+
+// Installable PWA shell. External GIS libraries are cached after their first successful load.
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(err => {
+      console.warn('GIS Idris offline support could not be registered:', err);
+    });
+  }, { once: true });
+}
 </script></body></html>
