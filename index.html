@@ -59,6 +59,16 @@ body.tools-open.layers-closed .app{grid-template-columns:minmax(0,1fr) 340px}
 .ov{display:none;position:absolute;z-index:900;pointer-events:none}
 body.layout-mode .mapwrap{background:#b9c4cd;display:flex;align-items:center;justify-content:center;overflow:auto}
 body.layout-mode #pageFrame{position:relative;inset:auto;flex:none;border:1px solid #536575;box-shadow:0 3px 15px #26394b55;background:#fff;overflow:hidden}
+/* Professional page-layout composition: the page is separate from its map frame. */
+#layoutMapFrame{position:absolute;inset:0;overflow:hidden;background:#dce6eb}
+#layoutMapFrame #map{position:absolute;inset:0}
+body.layout-mode #layoutMapFrame{inset:48px 28px 42px;border:1px solid #263f55;background:#e5ebef;box-shadow:inset 0 0 0 1px #ffffff}
+body.layout-mode #layoutTitleOverlay{top:10px;left:50%;transform:translateX(-50%);max-width:75%;overflow:hidden;text-overflow:ellipsis;border:1px solid #c4ced8;box-shadow:0 1px 3px #0002}
+body.layout-mode #layoutLegendOverlay{right:12px;left:auto;bottom:12px;max-width:28%;max-height:32%;overflow:auto;box-shadow:0 1px 4px #0002}
+body.layout-mode #layoutNorthOverlay{right:12px;top:12px;border:1px solid #c4ced8;box-shadow:0 1px 3px #0002}
+body.layout-mode #insertFrameOverlay{inset:48px 28px 42px}
+@media(max-width:800px){body.layout-mode #layoutMapFrame{inset:42px 12px 34px}body.layout-mode #layoutLegendOverlay{max-width:42%;max-height:28%}}
+
 /* Neatline is a true clipping boundary in layout preview. */
 body.layout-mode.neatline-clip #map, body.layout-mode.neatline-clip #layoutTitleOverlay, body.layout-mode.neatline-clip #layoutLegendOverlay, body.layout-mode.neatline-clip #layoutNorthOverlay, body.layout-mode.neatline-clip #insertGridOverlay, body.layout-mode.neatline-clip #insetMapsLayer { clip-path: inset(8px); }
 .symbol-marker{display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:800;line-height:1;box-shadow:0 1px 3px #0006;border:1.5px solid #fff;text-shadow:0 1px 1px #fff}
@@ -285,7 +295,7 @@ body.layout-mode #layoutTitleOverlay,body.layout-mode #layoutLegendOverlay,body.
  <p class="help">Right-click a layer for Attribute Table, Zoom to Layer, Properties, Rename, Visibility, ordering and Remove. Double-click a layer name to rename.</p></div>
 </aside>
 <section class="center">
- <div class="mapwrap" id="mapWrap"><div id="pageFrame"><div id="map"></div><div id="insertGridOverlay" style="display:none;position:absolute;inset:0;z-index:450;pointer-events:none;background-image:linear-gradient(to right,#263f5555 1px,transparent 1px),linear-gradient(to bottom,#263f5555 1px,transparent 1px);background-size:10% 10%;border:2px solid #243b50"></div><div id="insertFrameOverlay" style="display:none;position:absolute;inset:8px;z-index:460;pointer-events:none;border:2px solid #182f43;outline:1px solid #ffffff;outline-offset:3px"></div>
+ <div class="mapwrap" id="mapWrap"><div id="pageFrame"><div id="layoutMapFrame"><div id="map"></div></div><div id="insertGridOverlay" style="display:none;position:absolute;inset:0;z-index:450;pointer-events:none;background-image:linear-gradient(to right,#263f5555 1px,transparent 1px),linear-gradient(to bottom,#263f5555 1px,transparent 1px);background-size:10% 10%;border:2px solid #243b50"></div><div id="insertFrameOverlay" style="display:none;position:absolute;inset:8px;z-index:460;pointer-events:none;border:2px solid #182f43;outline:1px solid #ffffff;outline-offset:3px"></div>
   <div id="layoutTitleOverlay" class="ov" style="top:12px;left:50%;transform:translateX(-50%);background:#ffffffdd;padding:5px 12px;font-size:17px;font-weight:700;white-space:nowrap"></div>
   <div id="layoutLegendOverlay" class="ov" style="left:12px;bottom:42px;background:#ffffffed;border:1px solid #777;padding:8px;font-size:11px;max-width:220px"></div>
   <div id="layoutNorthOverlay" class="ov" style="right:14px;top:12px;background:#ffffffd9;padding:3px 7px;font-size:20px;font-weight:bold;text-align:center;line-height:1">▲<br><span style="font-size:14px">N</span></div>
