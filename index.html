@@ -934,19 +934,43 @@ async function loadNigeriaFromSource(source,level,state){
    if(!feats.length)throw Error('OpenStreetMap returned no admin_level '+lvl+' boundaries'+(state?' for "'+state+'"':'')+'. Check the state spelling, or try another source.');
    geo={type:'FeatureCollection',features:feats};sourceLabel='OpenStreetMap';
   }else if(source==='grid3'){
-   if(level!=='3')throw Error('GRID3 source currently provides ward-level data here. Choose Ward / ADM3, or select geoBoundaries for states and LGAs.');
-   const base='https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/NGA_Ward_Boundaries/FeatureServer/0/query';
-   const fetchAll=async where=>{const out=[];let offset=0,more=true;
-    while(more){const url=base+'?where='+where+'&outFields=*&returnGeometry=true&outSR=4326&f=geojson&resultRecordCount=2000&resultOffset='+offset;const page=await getJson(url,60000);if(!page.features?.length){if(offset===0)throw Error('GRID3 service returned no features');break}out.push(...page.features);offset+=page.features.length;more=page.features.length===2000;status('Downloading GRID3 wards… '+out.length+' features');if(offset>20000)throw Error('Unexpectedly large response; stopped for safety')}
-    return out};
-   const st=(state||'').toUpperCase().replace(/[^A-Z ]/g,'').replace(/\s+STATE$/,'').trim();
-   let features=null;
-   if(st){try{features=await fetchAll(encodeURIComponent("UPPER(statename) LIKE '%"+st+"%'"))}catch(e){features=null}}
-   if(!features||!features.length){
-    features=await fetchAll('1%3D1');
-    if(st){const m=features.filter(f=>Object.entries(f.properties||{}).some(([k,v])=>/state/i.test(k)&&String(v||'').toUpperCase().includes(st)));if(!m.length)throw Error('No GRID3 wards found for state "'+state+'". Check the spelling.');features=m}
+   if(level!=='3')throw Error('GRID3 provides ward-level boundaries. Choose Ward / ADM3, or select geoBoundaries for states and LGAs.');
+   // GRID3 v4.0 is the current nationwide operational ward service. The previous
+   // NGA_Ward_Boundaries endpoint is an older service and can return empty pages.
+   const base='https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/GRID3_NGA_operational_wards_v4_0/FeatureServer/0/query';
+   const fetchAll=async()=>{
+    const out=[];let offset=0,more=true;
+    while(more){
+     const params=new URLSearchParams({where:'1=1',outFields:'*',returnGeometry:'true',outSR:'4326',f:'geojson',resultRecordCount:'2000',resultOffset:String(offset)});
+     const page=await getJson(base+'?'+params.toString(),60000);
+     if(page.error)throw Error(page.error.message||'GRID3 service query failed');
+     if(!Array.isArray(page.features))throw Error('GRID3 did not return a GeoJSON feature list');
+     out.push(...page.features);offset+=page.features.length;more=page.features.length===2000;
+     status('Downloading GRID3 v4.0 wards… '+out.length+' features');
+     if(offset>15000)throw Error('Unexpectedly large GRID3 response; stopped for safety');
+     if(!page.features.length)break;
+    }
+    return out;
+   };
+   const normalizeState=v=>String(v||'').toLowerCase().replace(/\\bstate\\b/g,'').replace(/[^a-z]/g,'').trim();
+   const requested=normalizeState(state);
+   let features=await fetchAll();
+   if(requested){
+    const stateKeys=['statename','state_name','state','st_name','admin1name','admin1_name','state_nm'];
+    const matching=features.filter(f=>{
+     const p=f.properties||{};
+     const key=Object.keys(p).find(k=>stateKeys.includes(k.toLowerCase().replace(/[^a-z0-9]/g,'')));
+     return key&&normalizeState(p[key])===requested;
+    });
+    if(!matching.length){
+     const sampleKeys=Object.keys(features[0]?.properties||{}).join(', ');
+     throw Error('GRID3 v4.0 returned '+features.length+' nationwide wards, but no state match for "'+state+'". Available fields: '+sampleKeys+'. Check the state spelling.');
+    }
+    features=matching;
    }
-   geo={type:'FeatureCollection',features};sourceLabel='GRID3 operational wards'+(st?' · '+state:'');
+   if(!features.length)throw Error('GRID3 v4.0 returned no ward polygons.');
+   geo={type:'FeatureCollection',features};sourceLabel='GRID3 operational wards v4.0'+(requested?' · '+state:'');
+
   }else{
    const candidates=[];
    if(level==='1')candidates.push({url:'https://raw.githubusercontent.com/qedsoftware/geojson_data/main/nigeria-states.geojson',source:'public GeoJSON'},{url:'https://raw.githubusercontent.com/qedsoftware/geojson_data/master/nigeria-states.geojson',source:'public GeoJSON'});
