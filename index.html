@@ -1,0 +1,1319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GIS Idris — GIS Workstation</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
+<style>
+:root{--nav:#17324d;--accent:#1874b8;--line:#cfd8e0;--bg:#e0e5ea;--text:#1c2b39;--muted:#63778a}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:13px/1.4 "Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button,select,input{font:inherit}
+input,select{width:100%;min-width:0;border:1px solid #c5d1dc;border-radius:5px;padding:7px;background:#fff;color:#24394d}
+/* header + strip (survey-app style) */
+.top{background:var(--nav);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;flex-wrap:wrap}
+.title{font-size:20px;font-weight:800;white-space:nowrap}.title small{font-size:11px;font-weight:400;color:#bcd0e2;margin-left:6px}
+.topbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wbtn{display:inline-block;background:#fff;color:#14283c;border:0;border-radius:5px;padding:9px 14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.wbtn:hover{background:#e6f1fa}.wbtn.sm{padding:6px 11px;font-size:12px}.wbtn.primary{background:var(--accent);color:#fff}
+.searchbox{width:220px;background:#eaf1fb;border:0;padding:9px 10px}
+.strip{background:var(--nav);border-top:1px solid #2b4a68;display:flex;align-items:center;gap:7px;padding:6px 14px;flex-wrap:wrap}
+.strip .status{font-size:11px;color:#b9cde0;flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* layout */
+.app{flex:1;min-height:0;display:grid;grid-template-columns:260px minmax(0,1fr);padding:0}
+.pane{background:#fff;overflow:auto;min-width:0}
+.pane.left{border-right:1px solid var(--line)}.pane.right{display:none;border-left:1px solid var(--line);background:#f4f6f8}
+body.layers-closed .app{grid-template-columns:minmax(0,1fr)}body.layers-closed .pane.left{display:none}
+body.tools-open .pane.right{display:block}
+body.tools-open .app{grid-template-columns:260px minmax(0,1fr) 340px}
+body.tools-open.layers-closed .app{grid-template-columns:minmax(0,1fr) 340px}
+.phead{font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:800;color:#36526b;background:#eaf0f5;padding:10px 12px;border-bottom:1px solid #d5dfe7}
+.pbody{padding:8px}
+.help{font-size:11px;line-height:1.45;color:var(--muted);margin:6px 2px}
+.field{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}.field label{font-size:11px;color:var(--muted)}
+.btn2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.btn2 button,.sbtn{border:1px solid #c4d0dc;border-radius:5px;background:#fff;color:#17344d;padding:8px 5px;font-size:12px;cursor:pointer}
+.btn2 button:hover,.sbtn:hover{background:#e8f2fa}.sbtn{width:100%}.sbtn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.danger{color:#9e3030}
+/* accordion */
+.acc{border:1px solid #d5dce3;border-radius:6px;background:#fff;margin:8px}
+.acc-head{width:100%;display:flex;justify-content:space-between;align-items:center;border:0;background:#f7f9fb;border-radius:6px;font-weight:700;font-size:13px;padding:11px 12px;color:#1c2b39;cursor:pointer;text-align:left}
+.acc-head span{font-size:16px;color:#4d6378}
+.acc-body{display:none;padding:10px;border-top:1px solid #e3e9ee}.acc.open .acc-body{display:block}
+/* layers */
+.layerrow{display:grid;grid-template-columns:16px minmax(0,1fr) 24px 23px 23px 23px 23px;gap:3px;align-items:center;padding:7px 3px;border-bottom:1px solid #edf1f5}
+.layerrow .lname{font-size:12px;overflow-wrap:anywhere;cursor:pointer}.layerrow small{display:block;color:var(--muted);font-size:10px}
+.layerrow button{padding:3px 2px;font-size:10px;border:1px solid #c4d0dc;border-radius:4px;background:#fff;cursor:pointer}.layerrow input[type=color]{padding:0;height:22px}
+/* map */
+.center{display:flex;flex-direction:column;min-width:0;min-height:0}
+.mapwrap{position:relative;flex:1;min-height:200px}#pageFrame{position:absolute;inset:0}#map{position:absolute;inset:0;background:#dce6eb}
+.coordbar{padding:5px 10px;background:#fff;border-top:1px solid var(--line);font-size:11px;color:#4d6378;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#attributePane{display:none;max-height:225px;overflow:auto;background:#fff;border-top:1px solid var(--line)}#attributePane table{border-collapse:collapse;font-size:11px;width:max-content;min-width:100%}#attributePane th,#attributePane td{border:1px solid #d6dfe7;padding:5px 7px;text-align:left;white-space:nowrap}#attributePane th{position:sticky;top:0;background:#eaf0f5}
+.ov{display:none;position:absolute;z-index:900;pointer-events:none}
+body.layout-mode .mapwrap{background:#b9c4cd;display:flex;align-items:center;justify-content:center;overflow:auto}
+body.layout-mode #pageFrame{position:relative;inset:auto;flex:none;border:1px solid #536575;box-shadow:0 3px 15px #26394b55;background:#fff;overflow:hidden}
+/* Neatline is a true clipping boundary in layout preview. */
+body.layout-mode.neatline-clip #map, body.layout-mode.neatline-clip #layoutTitleOverlay, body.layout-mode.neatline-clip #layoutLegendOverlay, body.layout-mode.neatline-clip #layoutNorthOverlay, body.layout-mode.neatline-clip #insertGridOverlay, body.layout-mode.neatline-clip #insetMapsLayer { clip-path: inset(8px); }
+.symbol-marker{display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:800;line-height:1;box-shadow:0 1px 3px #0006;border:1.5px solid #fff;text-shadow:0 1px 1px #fff}
+#insertGridOverlay{background:none!important;overflow:hidden}
+#insertGridOverlay svg{display:block;width:100%;height:100%;overflow:hidden;pointer-events:none}
+.leaflet-control-scale-line{font-size:10px}
+.leaflet-control-attribution{display:none!important}
+/* Layout view = what you export: no zoom buttons on the page or inset maps */
+body.layout-mode .leaflet-control-zoom{display:none!important}
+body.layout-mode #layoutTitleOverlay,body.layout-mode #layoutLegendOverlay,body.layout-mode #layoutNorthOverlay,body.layout-mode #insertFrameOverlay,body.layout-mode #insertGridOverlay{pointer-events:auto!important;cursor:move;user-select:none}
+.layout-editing{outline:2px dashed #1874b8!important;outline-offset:2px}
+body.layout-mode .leaflet-control-scale{cursor:move;pointer-events:auto}
+.modalback{display:none;position:fixed;inset:0;background:#0b1d2dbb;z-index:9999;align-items:center;justify-content:center;padding:12px}.modal{background:#fff;border-radius:8px;width:min(620px,100%);max-height:90dvh;overflow:auto;padding:16px}.modal h2{font-size:18px;margin:0 0 10px}.modalfoot{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}.modal p,.modal li{font-size:12px;line-height:1.5}.modalfoot button{padding:7px 12px;border:1px solid #c4d0dc;border-radius:5px;background:#fff;cursor:pointer}.modalfoot .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.gis-feature-label{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;color:inherit!important}.gis-feature-label:before{display:none!important}
+/* Scale statement and representative fraction options */
+.scale-annotations{font:11px/1.35 Arial,sans-serif;color:#172b3c;background:#ffffffed;padding:3px 5px;margin-top:3px;border-top:1px solid #9aa8b4;white-space:nowrap}
+.scale-annotations .scale-ratio{font-weight:700}
+/* ArcGIS-style visual galleries for north arrows and scale bars */
+.symbol-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.symbol-card{min-height:86px;border:1px solid #c7d2dc;border-radius:7px;background:#fff;padding:8px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:#20364a}
+.symbol-card:hover{border-color:#4388b7;background:#f3f8fc}
+.symbol-card.selected{border:2px solid #1874b8;background:#eaf5fd;box-shadow:0 0 0 1px #1874b822}
+.symbol-card .sample{height:42px;display:flex;align-items:center;justify-content:center;font-size:30px;line-height:1;font-family:Georgia,serif}
+.symbol-card .sample small{font:700 11px Arial,sans-serif}
+.symbol-card .card-label{font-size:11px;text-align:center;font-weight:600}
+.scale-sample{width:88px;height:25px;position:relative;display:flex;align-items:center;justify-content:center}
+.scale-sample:before{content:"";position:absolute;left:5px;right:5px;bottom:5px;height:9px;border:2px solid #24384a}
+.scale-sample.segmented:before{background:linear-gradient(90deg,#24384a 0 25%,#fff 25% 50%,#24384a 50% 75%,#fff 75%);}
+.scale-sample.double:before{height:5px;border-width:2px;border-top-width:1px}
+.scale-sample.ticks:before{height:0;border-width:0 0 2px}
+.scale-sample.ticks:after{content:"";position:absolute;left:5px;right:5px;bottom:2px;height:11px;background:linear-gradient(90deg,#24384a 0 2px,transparent 2px calc(50% - 1px),#24384a calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px) calc(100% - 2px),#24384a calc(100% - 2px));}
+.leaflet-control-scale.scale-style-alternating .leaflet-control-scale-line{background:repeating-linear-gradient(90deg,#222 0 25%,#fff 25% 50%);border:2px solid #222;color:#111}
+.leaflet-control-scale.scale-style-simple .leaflet-control-scale-line{background:transparent;border:2px solid #222;color:#111}
+.leaflet-control-scale.scale-style-double .leaflet-control-scale-line{border:3px double #222;background:transparent;color:#111}
+.leaflet-control-scale.scale-style-ticks .leaflet-control-scale-line{border:0;border-bottom:2px solid #222;background:linear-gradient(90deg,#222 0 2px,transparent 2px calc(100% - 2px),#222 calc(100% - 2px));color:#111}
+.leaflet-control-scale.scale-style-line .leaflet-control-scale-line{border:0;border-bottom:2px solid #222;background:transparent;color:#111}
+.leaflet-control-scale.scale-style-text .leaflet-control-scale-line{border:0;background:transparent;color:#111;padding:0}
+@media(max-width:480px){.symbol-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.symbol-card{min-height:78px}}
+
+/* phones / small screens: panels slide over the map */
+@media(max-width:800px){
+ body{height:100dvh;min-height:0}
+ .top{display:block;padding:5px 8px 6px;gap:4px;flex:0 0 auto}
+ .title{font-size:16px;line-height:1.3;margin:0 0 5px}
+ .title small{display:none}
+ /* Three compact mobile toolbar rows, two controls per row. */
+ .topbtns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(3,auto);gap:4px;width:100%;align-items:stretch}
+ .topbtns .wbtn,.topbtns label.wbtn{display:flex;align-items:center;justify-content:center;min-width:0;width:100%;height:30px;padding:4px 5px;font-size:11px;line-height:1.1;white-space:normal;text-align:center}
+ #searchInput{grid-column:1;grid-row:3;width:100%;height:30px;min-width:0;padding:4px 6px;font-size:11px}
+ #searchBtn{grid-column:2;grid-row:3}
+ #nigeriaBtn{grid-column:2;grid-row:1}
+ #recentBtn{grid-column:1;grid-row:2}
+ #toolbarSave,#toolbarOpen{display:none}
+ /* Compact secondary strip so the map keeps most of the screen. */
+ .strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:4px 6px;flex:0 0 auto}
+ .strip .wbtn{width:100%;min-width:0;height:27px;padding:3px 2px;font-size:10px;line-height:1.05;white-space:normal}
+ .strip .status{display:none}
+ #osmExtractMenuBtn{grid-column:span 2}
+ #toolsBtn{grid-column:span 2}
+ .app,body.tools-open .app,body.layers-closed .app,body.tools-open.layers-closed .app{grid-template-columns:minmax(0,1fr);min-height:0;flex:1}
+ .pane.left{position:fixed;left:0;top:0;bottom:0;width:min(300px,88vw);z-index:5000;box-shadow:4px 0 18px #0006}
+ body.tools-open .pane.right{position:fixed;right:0;top:0;bottom:0;width:min(340px,92vw);z-index:5000;box-shadow:-4px 0 18px #0006}
+ .mapwrap{min-height:0;flex:1}
+ #attributePane{max-height:26dvh}
+ .coordbar{padding:3px 6px;font-size:10px;flex:0 0 auto}
+ #recentPanel{width:94vw;max-height:78dvh;padding:12px}
+}
+@media(max-width:380px){
+ .topbtns .wbtn,.topbtns label.wbtn{font-size:10px}
+ .strip .wbtn{font-size:9px}
+}
+
+/* Interaction safety: decorative layout overlays must never block controls */
+#insertGridOverlay, #insertFrameOverlay, #layoutTitleOverlay, #layoutLegendOverlay, #layoutNorthOverlay {
+  pointer-events: none !important;
+}
+#layoutTitleOverlay.layout-editing, #layoutLegendOverlay.layout-editing,
+#layoutNorthOverlay.layout-editing, #insertFrameOverlay.layout-editing,
+#insertGridOverlay.layout-editing {
+  pointer-events: auto !important;
+  cursor: move;
+}
+.top, .strip { position: relative; z-index: 7100; }
+#insertPanel, #selectionPanel, #osmExtractPanel { z-index: 7205 !important; pointer-events: auto; }
+button, input, select, label.wbtn { pointer-events: auto; }
+
+
+.layerrow .layerSymbologyBtn{font-weight:800;color:#174c77}
+.symbology-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.symbology-grid .field{margin-bottom:4px}
+.sym-preview{height:58px;border:1px solid #c4d0dc;border-radius:5px;display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(#eee 0% 25%,#fff 0% 50%) 50%/16px 16px}
+.sym-swatch{width:64px;height:32px;border:3px solid #1874b8;background:#1874b833}
+
+
+.inset-map-box{position:absolute;width:220px;height:155px;background:#fff;border:2px solid #243b50;box-shadow:0 2px 8px #0004;pointer-events:auto;display:flex;flex-direction:column;resize:both;overflow:hidden;min-width:140px;min-height:100px}
+.inset-map-head{height:23px;flex:0 0 23px;background:#e9f0e8;color:#203b2c;font:600 11px Arial,sans-serif;padding:4px 6px;box-sizing:border-box;cursor:move;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #536575;user-select:none}
+.inset-map-head .inset-close{border:0;background:transparent;padding:0 3px;width:auto;color:#8b2525;font-weight:bold;font-size:13px;line-height:14px}
+.inset-map-canvas{flex:1;min-height:0;width:100%;background:#e1e7e9}
+.inset-map-box .leaflet-control-attribution{display:none!important}
+@media print{.inset-map-box{box-shadow:none}}
+
+/* Final clickability repair: layout decorations must not intercept map or toolbar input. */
+#layoutTitleOverlay, #layoutLegendOverlay, #layoutNorthOverlay, #insertFrameOverlay, #insertGridOverlay, #insetMapsLayer { pointer-events:none !important; }
+#layoutTitleOverlay.layout-editing, #layoutLegendOverlay.layout-editing, #layoutNorthOverlay.layout-editing, #insertFrameOverlay.layout-editing, #insertGridOverlay.layout-editing { pointer-events:auto !important; }
+#insetMapsLayer .inset-map-box { pointer-events:auto !important; }
+.top, .strip { position:relative; z-index:20000 !important; }
+#insertPanel, #selectionPanel, #osmExtractPanel, #layerContextMenu, .modalback { pointer-events:auto !important; }
+button, input, select, textarea, label.wbtn { pointer-events:auto !important; }
+
+
+/* Reliable control clickability repair: use normal browser events and stacking. */
+.top, .strip { position:relative !important; z-index:30000 !important; }
+.top button, .top input, .top label, .strip button {
+  position:relative; z-index:30001; pointer-events:auto !important;
+}
+.app { position:relative; z-index:1; isolation:isolate; }
+.pane { position:relative; z-index:2; pointer-events:auto !important; }
+.center { position:relative; z-index:1; min-width:0; }
+#mapWrap { position:relative; z-index:1; }
+#map { z-index:1; }
+#attributePane { position:relative; z-index:3; }
+#insertGridOverlay, #insertFrameOverlay, #layoutTitleOverlay,
+#layoutLegendOverlay, #layoutNorthOverlay, #insetMapsLayer {
+  pointer-events:none !important;
+}
+#layoutTitleOverlay.layout-editing, #layoutLegendOverlay.layout-editing,
+#layoutNorthOverlay.layout-editing, #insertFrameOverlay.layout-editing,
+#insertGridOverlay.layout-editing { pointer-events:auto !important; }
+#insetMapsLayer .inset-map-box { pointer-events:auto !important; }
+#selectionPanel, #insertPanel, #osmExtractPanel, #layerContextMenu, .modalback {
+  pointer-events:auto !important;
+}
+button, input, select, textarea, label.wbtn { pointer-events:auto !important; }
+
+body.layout-mode #layoutTitleOverlay,body.layout-mode #layoutLegendOverlay,body.layout-mode #layoutNorthOverlay{pointer-events:auto !important;cursor:move;touch-action:none}
+</style></head>
+<body>
+<header class="top">
+ <div class="title">GIS Idris<small>GIS Workstation</small></div>
+ <div class="topbtns">
+  <label class="wbtn" for="importFiles">＋ Add Data</label><input id="importFiles" type="file" multiple accept=".geojson,.json,.kml,.gpx,.csv,.zip" hidden>
+  <button class="wbtn" id="basemapBtn">Basemap: Satellite</button>
+  <button class="wbtn" id="nigeriaBtn">Nigeria Data</button>
+  <input id="searchInput" class="searchbox" placeholder="Search place or lat, lon"><button class="wbtn" id="searchBtn">Search</button>
+  <button class="wbtn" id="recentBtn" aria-haspopup="dialog">Recent</button><button class="wbtn" id="toolbarSave">Save Project</button><button class="wbtn" id="toolbarOpen">Open Project</button><input id="projectFileInput" type="file" accept=".gisidris,.json" hidden>
+ </div>
+</header>
+<div class="strip">
+ <button class="wbtn sm" id="layersToggle">☰ Layers</button>
+ <button class="wbtn sm primary" id="dataViewBtn">Data View</button>
+ <button class="wbtn sm" id="layoutViewBtn">Layout View</button>
+ <button class="wbtn sm" id="toolbarFit">Full Extent</button>
+ <button class="wbtn sm" id="toolbarTable">Table</button>
+ <button class="wbtn sm" id="selectionBtn">Selection ▾</button>
+ <button class="wbtn sm" id="insertMenuBtn">Insert ▾</button>
+ <button class="wbtn sm" id="osmExtractMenuBtn">OSM Extraction</button>
+ <span class="status" id="status">Ready · WGS84</span>
+ <button class="wbtn sm" id="toolsBtn">TOOLS  +</button>
+</div>
+<div id="recentBackdrop" style="display:none;position:fixed;inset:0;z-index:49990;background:rgba(5,18,30,.58);backdrop-filter:blur(2px)" aria-hidden="true"></div>
+<section id="recentPanel" role="dialog" aria-modal="true" aria-labelledby="recentTitle" style="display:none;position:fixed;z-index:50000;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,92vw);max-height:78dvh;overflow:auto;background:#fff;border:1px solid #aab9c7;border-radius:12px;box-shadow:0 18px 60px #0007;padding:14px">
+ <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #e2e8ef;padding-bottom:10px;margin-bottom:10px"><strong id="recentTitle" style="font-size:16px">Recently opened</strong><button id="recentClose" class="sbtn" style="width:auto;padding:7px 12px">Close ×</button></div>
+ <p class="help">Recently imported datasets and opened GIS Idris projects in this session.</p>
+ <div id="recentList"><p class="help">Nothing opened yet. Add a dataset or open a project to see it here.</p></div>
+</section>
+<div id="osmExtractPanel" style="display:none;position:absolute;z-index:7205;top:88px;left:12px;width:min(410px,94vw);max-height:80vh;overflow:auto;background:#fff;border:1px solid #9eafbd;border-radius:8px;box-shadow:0 8px 28px #102b4050;padding:12px">
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>OpenStreetMap Feature Extraction</strong><button id="osmExtractPanelClose" class="sbtn" style="width:auto;padding:4px 10px">Close ×</button></div>
+  <div style="margin-top:10px;border:1px solid #83a99a;border-radius:7px;padding:10px;background:#f0f8f4">
+   <b style="display:block;margin-bottom:6px">Extract existing features from OpenStreetMap</b>
+   <p class="help">Select a loaded polygon boundary (for example Kano State or an LGA), choose the feature categories, and retrieve mapped features automatically. No manual drawing is required. Internet connection is needed.</p>
+   <div class="field"><label>Study-area boundary layer</label><select id="osmBoundaryLayer"><option value="">Load a polygon boundary first…</option></select></div>
+   <div class="field"><label>Feature categories to extract</label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+     <label><input type="checkbox" id="osmRoads" checked style="width:auto"> Roads / streets</label>
+     <label><input type="checkbox" id="osmRailways" style="width:auto"> Railways</label>
+     <label><input type="checkbox" id="osmWaterways" style="width:auto"> Rivers / streams</label>
+     <label><input type="checkbox" id="osmWater" checked style="width:auto"> Lakes / water bodies</label>
+     <label><input type="checkbox" id="osmPlaces" checked style="width:auto"> Places / settlements</label>
+     <label><input type="checkbox" id="osmBuildings" style="width:auto"> Buildings</label>
+     <label><input type="checkbox" id="osmAmenities" style="width:auto"> Amenities / facilities</label>
+     <label><input type="checkbox" id="osmLanduse" style="width:auto"> Land use / natural areas</label>
+    </div>
+   </div>
+   <div class="field"><label>Output layer name prefix</label><input id="osmPrefix" value="OSM Kano" placeholder="e.g. OSM Kano"></div>
+   <button class="sbtn primary" id="osmExtractBtn">Extract selected features</button>
+   <p class="help" id="osmExtractStatus">Choose a boundary and categories to begin.</p>
+  </div>
+
+</div>
+<div id="selectionPanel" style="display:none;position:absolute;z-index:7001;top:88px;left:12px;width:min(360px,94vw);max-height:78vh;overflow:auto;background:#fff;border:1px solid #9eafbd;border-radius:8px;box-shadow:0 8px 28px #102b4050;padding:12px">
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>Selection</strong><button id="selectionClose" class="sbtn" style="width:auto;padding:4px 10px">Close ×</button></div>
+ <div class="field"><label>Selection layer</label><select id="selectionLayerSelect"></select></div>
+ <div class="field"><label>Field</label><select id="selectionFieldSelect"><option value="">Select a field</option></select></div>
+ <div class="field"><label>Operator</label><select id="selectionOperator"><option value="=">equals (=)</option><option value="!=">not equal (!=)</option><option value=">">greater than (&gt;)</option><option value=">=">greater than or equal (&gt;=)</option><option value="<">less than (&lt;)</option><option value="<=">less than or equal (&lt;=)</option><option value="contains">contains text</option><option value="starts">starts with</option><option value="ends">ends with</option></select></div>
+ <div class="field"><label>Value</label><input id="selectionQueryValue" list="selectionValueOptions" placeholder="Choose a value or type one"><datalist id="selectionValueOptions"></datalist><small class="help">Suggestions come from the selected field. You can also type a custom value.</small></div>
+ <div class="btn2"><button id="selectionQueryRun">Select by query</button><button id="selectionClear">Clear selection</button><button id="selectionCreateLayer">Create layer from selected</button><button id="selectionTable">Attribute table</button><button id="fieldCalcBtn">Field calculator</button></div>
+ <p class="help" id="selectionStatus">Click features on the map to select them.</p>
+</div>
+<div id="insertPanel" style="display:none;position:absolute;z-index:7000;top:88px;left:12px;width:min(390px,94vw);max-height:78vh;overflow:auto;background:#fff;border:1px solid #9eafbd;border-radius:8px;box-shadow:0 8px 28px #102b4050;padding:12px">
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>Insert</strong><button id="insertClose" class="sbtn" style="width:auto;padding:4px 10px">Close ×</button></div>
+ <p class="help">Insert map elements into Layout View. Select an element to move it or double-click to edit its options.</p>
+ <div class="btn2"><button id="insNorth">North arrow</button><button id="insFrame">Frame / neatline</button><button id="insInsetMap">＋ Inset map</button><button id="insGrid">Coordinate grid</button><button id="insScale">Scale bar</button><button id="insLegend">Legend</button><button id="insTitle">Map title</button></div>
+ <div class="btn2"><button id="editNorth">North arrow options</button><button id="editScale">Scale options</button><button id="editTitle">Edit title</button><button id="editLegend">Edit legend</button><button id="editFrame">Edit frame</button><button id="editGrid">Edit grid</button></div>
+ <p class="help">Switch to Layout View to move elements. Drag an element to reposition it; double-click it to edit.</p>
+ </div>
+<div id="layerContextMenu" style="display:none;position:fixed;z-index:99999;min-width:210px;background:#fff;border:1px solid #9aabba;border-radius:7px;box-shadow:0 8px 24px #142b4050;padding:5px;color:#203344;font-size:13px">
+ <div id="layerContextHeading" style="padding:7px 9px;font-weight:700;border-bottom:1px solid #e2e8ef;margin-bottom:4px;max-width:260px;overflow-wrap:anywhere">Layer</div>
+ <button data-layer-action="attribute" style="display:block;width:100%;text-align:left;padding:8px;border:0;background:white;cursor:pointer">▦ Attribute table</button>
+ <button data-layer-action="zoom" style="display:block;width:100%;text-align:left;padding:8px;border:0;background:white;cursor:pointer">⌖ Zoom to layer</button>
+ <button data-layer-action="properties" style="display:block;width:100%;text-align:left;padding:8px;border:0;background:white;cursor:pointer">⚙ Properties / symbology</button>
+ <button data-layer-action="rename" style="display:block;width:100%;text-align:left;padding:8px;border:0;background:white;cursor:pointer">✎ Rename layer</button>
+ <button data-layer-action="visibility" style="display:block;width:100%;text-align:left;padding:8px;border:0;background:white;cursor:pointer">◉ Toggle visibility</button>
+ <button data-layer-action="active" style="display:block;width:100%;text-align:left;padding:8px;border:0;background:white;cursor:pointer">✓ Set as active layer</button>
+ <div style="border-top:1px solid #e2e8ef;margin:4px 0"></div>
+ <button data-layer-action="up" style="display:block;width:100%;text-align:left;padding:8px;border:0;background:white;cursor:pointer">↑ Move layer up</button>
+ <button data-layer-action="down" style="display:block;width:100%;text-align:left;padding:8px;border:0;background:white;cursor:pointer">↓ Move layer down</button>
+ <button data-layer-action="remove" style="display:block;width:100%;text-align:left;padding:8px;border:0;background:white;color:#b42318;cursor:pointer">× Remove layer</button>
+</div>
+<div class="app">
+<aside class="pane left">
+ <div class="phead">Layers</div>
+ <div class="pbody"><div class="field"><label>Active layer (ArcGIS-style selection)</label><select id="activeLayerSelect"><option value="">No layers loaded</option></select></div><div id="layerList"><p class="help">Add GIS data to begin.</p></div>
+ <p class="help">Right-click a layer for Attribute Table, Zoom to Layer, Properties, Rename, Visibility, ordering and Remove. Double-click a layer name to rename.</p></div>
+</aside>
+<section class="center">
+ <div class="mapwrap" id="mapWrap"><div id="pageFrame"><div id="map"></div><div id="insertGridOverlay" style="display:none;position:absolute;inset:0;z-index:450;pointer-events:none;background-image:linear-gradient(to right,#263f5555 1px,transparent 1px),linear-gradient(to bottom,#263f5555 1px,transparent 1px);background-size:10% 10%;border:2px solid #243b50"></div><div id="insertFrameOverlay" style="display:none;position:absolute;inset:8px;z-index:460;pointer-events:none;border:2px solid #182f43;outline:1px solid #ffffff;outline-offset:3px"></div>
+  <div id="layoutTitleOverlay" class="ov" style="top:12px;left:50%;transform:translateX(-50%);background:#ffffffdd;padding:5px 12px;font-size:17px;font-weight:700;white-space:nowrap"></div>
+  <div id="layoutLegendOverlay" class="ov" style="left:12px;bottom:42px;background:#ffffffed;border:1px solid #777;padding:8px;font-size:11px;max-width:220px"></div>
+  <div id="layoutNorthOverlay" class="ov" style="right:14px;top:12px;background:#ffffffd9;padding:3px 7px;font-size:20px;font-weight:bold;text-align:center;line-height:1">▲<br><span style="font-size:14px">N</span></div>
+  <div id="insetMapsLayer" style="position:absolute;inset:0;z-index:520;pointer-events:none"></div>
+ </div></div>
+ <div id="attributePane"></div>
+ <div class="coordbar"><span id="coords">Move over map to read coordinates</span><span id="zoomLabel">GIS Idris · WGS84</span></div>
+</section>
+<aside class="pane right">
+ <div class="phead">Tools</div>
+
+ <div class="acc"><button class="acc-head">Coordinate System &amp; Map <span>+</span></button><div class="acc-body">
+  <div class="field"><label>Working / display coordinate system</label><select id="crsSelect">
+   <optgroup label="Geographic"><option value="EPSG:4326">WGS 84 — Decimal degrees</option></optgroup>
+   <optgroup label="WGS 84 / UTM (Nigeria: 31N, 32N, 33N)"><option value="EPSG:32631">WGS 84 / UTM zone 31N</option><option value="EPSG:32632">WGS 84 / UTM zone 32N</option><option value="EPSG:32633">WGS 84 / UTM zone 33N</option><option value="EPSG:32630">WGS 84 / UTM zone 30N</option><option value="EPSG:32629">WGS 84 / UTM zone 29N</option><option value="EPSG:32628">WGS 84 / UTM zone 28N</option><option value="EPSG:32634">WGS 84 / UTM zone 34N</option></optgroup>
+   <optgroup label="Minna datum / Nigeria belts"><option value="EPSG:26391">Minna / Nigeria West Belt</option><option value="EPSG:26392">Minna / Nigeria Mid Belt</option><option value="EPSG:26393">Minna / Nigeria East Belt</option></optgroup>
+  </select></div>
+  <div class="field"><label>Basemap</label><select id="basemap"><option value="satellite">Satellite imagery</option><option value="terrain">Terrain</option><option value="none">No basemap (plain export)</option></select></div>
+  <div class="field"><label>Mask satellite imagery to polygon layer</label><select id="maskLayer"><option value="">No mask (show full basemap)</option></select></div><button class="sbtn" id="applyMaskBtn">Apply imagery mask</button><button class="sbtn" id="clearMaskBtn" style="margin-top:5px">Clear imagery mask</button>
+  <button class="sbtn" id="gotoBtn">Go to coordinate</button>
+  <p class="help">The CRS changes the coordinate readout, CSV imports and Go to. Data is stored in WGS 84.</p>
+ </div></div>
+
+ <div class="acc"><button class="acc-head">Draw &amp; Measure <span>+</span></button><div class="acc-body">
+  <div class="btn2"><button id="drawPoint">Point</button><button id="drawLine">Line</button><button id="drawPolygon">Polygon</button><button id="drawRectangle">Rectangle</button><button id="drawCircle">Circle</button><button id="undoBtn">Undo</button><button id="measureBtn">Measure distance</button><button id="measureAreaBtn">Measure area</button><button id="drawingsToLayer">Drawings → layer</button><button id="clearDrawings" class="danger">Clear drawings</button></div>
+  <div style="margin-top:10px;border:1px solid #b9c9d7;border-radius:7px;padding:10px;background:#f5f8fa">
+   <b style="display:block;margin-bottom:6px">Digitize map features into vector layers</b>
+   <p class="help">For existing roads, rivers, settlements and other mapped features, use the automatic OpenStreetMap extraction section below. Manual digitizing remains available if needed.</p>
+   <div class="field"><label>Feature category</label><select id="digitizeCategory"><option value="Road">Road / Street</option><option value="Railway">Railway</option><option value="Waterway">River / Stream / Waterway</option><option value="Water body">Lake / Pond / Water body</option><option value="Place">Place / Point of interest</option><option value="Settlement">Settlement / Community</option><option value="Building">Building / Facility</option><option value="Boundary">Boundary / Area</option><option value="Land use">Land-use area</option><option value="Other">Other feature</option></select></div>
+   <div class="field"><label>Geometry type</label><select id="digitizeGeometry"><option value="line">Line (roads, rivers)</option><option value="point">Point (places)</option><option value="polygon">Polygon (water bodies, areas)</option></select></div>
+   <div class="field"><label>Vector layer name</label><input id="digitizeLayerName" value="Roads" placeholder="e.g. Roads"></div>
+   <div class="field"><label>Feature name (optional)</label><input id="digitizeFeatureName" placeholder="e.g. Kano-Wudil Road"></div>
+   <div class="btn2"><button id="digitizeStart" class="primary">＋ Draw feature</button><button id="digitizeSave">Save to vector layer</button></div>
+   <p class="help" id="digitizeStatus">No new features waiting to be saved.</p>
+  </div>
+  <button class="sbtn" id="zoomLayers">Zoom to layers</button>
+  <p class="help">Measure: click points, double-click to finish, Esc to cancel.</p>
+ </div></div>
+
+
+ <div class="acc"><button class="acc-head">Geoprocessing <span>+</span></button><div class="acc-body">
+  <div class="field"><label>Tool</label><select id="vectorTool">
+   <option value="buffer">Buffer</option><option value="clip">Clip (A by B)</option><option value="intersect">Intersect</option><option value="union">Union (dissolve A + B into one)</option><option value="difference">Difference / Erase</option><option value="merge">Merge layers</option><option value="dissolve">Dissolve</option><option value="spatialJoin">Spatial join (points in polygons)</option><option value="centroid">Centroid</option><option value="hull">Convex hull</option><option value="bbox">Minimum bounding rectangle</option><option value="simplify">Simplify geometry</option><option value="boundary">Polygon to line</option><option value="vertices">Vertices to points</option><option value="grid">Create point grid / fishnet</option><option value="randomPoints">Generate random points in polygons</option><option value="countPoints">Count points in polygons (A polygons, B points)</option><option value="meanCenter">Mean center (point distribution)</option><option value="standardDistance">Standard distance (1 SD circle)</option><option value="nearestNeighbor">Average nearest-neighbour pattern analysis</option><option value="pointDensity">Point density by grid cells</option><option value="area">Calculate area</option><option value="length">Calculate line length</option><option value="nearest">Near (nearest feature in B)</option>
+  </select></div>
+  <div class="field"><label>Input layer A</label><select id="inputA"></select></div>
+  <div class="field"><label>Input layer B / overlay</label><select id="inputB"></select></div>
+  <div class="field" id="distanceField"><label>Distance / spacing</label><div style="display:flex;gap:4px"><input id="distance" type="number" value="100" min=".001" step="any"><select id="distUnit" style="width:70px"><option value="m">m</option><option value="km">km</option></select></div></div>
+  <div class="field" id="dissolveField"><label>Dissolve field name (optional)</label><input id="dissolveBy" placeholder="e.g. LGA_NAME"></div>
+  <div class="field" id="toleranceField"><label>Simplify tolerance (metres)</label><input id="tolerance" type="number" value="5" min=".01" step="any"></div>
+  <button class="sbtn primary" id="runVector">Run geoprocessing</button>
+  <button class="sbtn danger" id="cancelVector" style="margin-top:6px;display:none">Cancel</button>
+  <p class="help">Use a projected CRS for survey-grade work and validate results.</p>
+ </div></div>
+
+ <div class="acc"><button class="acc-head">Map Export <span>+</span></button><div class="acc-body">
+  <button class="sbtn" id="layoutBtn" style="margin-bottom:8px">Open Layout View</button>
+  <div class="field"><label>Page</label><select id="pageSize"><option value="A4">A4</option><option value="A3">A3</option><option value="A0">A0</option></select></div>
+  <div class="field"><label>Orientation</label><select id="pageOrientation"><option value="portrait" selected>Portrait</option><option value="landscape">Landscape</option></select></div>
+  <div class="btn2"><button id="layoutTitleBtn">Set title</button><button id="layoutLegendBtn">Legend</button><button id="layoutNorthBtn">North arrow</button><button id="layoutScaleBtn">Scale bar</button></div>
+  <div class="btn2"><button class="sbtn primary" id="exportPdfBtn">Export PDF</button><button class="sbtn primary" id="exportJpegBtn">Export JPEG</button></div>
+  <div class="btn2"><button id="exportGeoBtn">Export GeoJSON</button><button id="exportKmlBtn">Export KML</button><button id="exportCsvBtn">Export CSV</button></div>
+ </div></div>
+
+
+ <div class="acc"><button class="acc-head">Help <span>+</span></button><div class="acc-body"><button class="sbtn" id="helpBtn">About this version</button></div></div>
+ <div style="height:16px"></div>
+</aside>
+</div>
+<div class="modalback" id="modalBack"><div class="modal"><h2 id="modalTitle">GIS Idris</h2><div id="modalBody"></div><div class="modalfoot"><button id="modalClose">Close</button><button id="modalApply" class="primary">Apply</button></div></div></div>
+
+<!-- Compatibility controls required by older internal handlers; user-facing controls are in Selection/Insert panels. -->
+<div id="legacyCompat" hidden>
+ <select id="insertLayerSelect"></select><select id="attributeFieldSelect"></select>
+ <select id="attributeOperator"><option value="=">equals</option><option value="!=">not equal</option><option value=">">greater</option><option value=">=">greater/equal</option><option value="<">less</option><option value="<=">less/equal</option><option value="contains">contains</option><option value="starts">starts</option><option value="ends">ends</option></select>
+ <input id="attributeQueryValue"><button id="querySelectBtn" type="button"></button>
+ <button id="clearFeatureSelection" type="button"></button><button id="selectedToLayer" type="button"></button><button id="drawingsToLayerInsert" type="button"></button><button id="openQueryTable" type="button"></button><button id="selectByClickHelp" type="button"></button><div id="insertSelectionStatus"></div>
+ <button id="exportBtn" type="button"></button><button id="exportCsv" type="button"></button><button id="exportKml" type="button"></button><button id="importMore" type="button"></button><button id="projectSave" type="button"></button><button id="projectOpen" type="button"></button>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
+<script src="https://unpkg.com/shpjs@latest/dist/shp.js"></script>
+<script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+<script src="https://unpkg.com/proj4@2.11.0/dist/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js"></script>
+<script src="https://unpkg.com/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const status=s=>{$('status').textContent=s};
+
+/* ---------- Projections (proj4 does not know UTM/Minna codes by default) ---------- */
+[28,29,30,31,32,33,34].forEach(z=>proj4.defs('EPSG:326'+z,'+proj=utm +zone='+z+' +datum=WGS84 +units=m +no_defs'));
+const belt=(lon,x)=>'+proj=tmerc +lat_0=4 +lon_0='+lon+' +k=0.99975 +x_0='+x+' +y_0=0 +a=6378249.145 +rf=293.465 +towgs84=-92,-93,122,0,0,0,0 +units=m +no_defs';
+proj4.defs('EPSG:26391',belt(4.5,230738.26));
+proj4.defs('EPSG:26392',belt(8.5,670553.98));
+proj4.defs('EPSG:26393',belt(12.5,1110369.7));
+const fromWGS=(crs,lng,lat)=>crs==='EPSG:4326'?[lng,lat]:proj4('EPSG:4326',crs,[lng,lat]);
+const toWGS=(crs,x,y)=>crs==='EPSG:4326'?[x,y]:proj4(crs,'EPSG:4326',[x,y]);
+
+/* ---------- Map ---------- */
+const map=L.map('map',{preferCanvas:true,attributionControl:false,zoomDelta:0.5,zoomSnap:0.25,wheelPxPerZoomLevel:240,maxZoom:17}).setView([9.1,8.6],6);
+const basemaps={
+ satellite:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:17,attribution:'Tiles © Esri'}),
+ terrain:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:17,attribution:'Tiles © Esri'}), none:null
+};
+let activeBase=basemaps.satellite.addTo(map);
+let imageryMaskIndex=null;
+const maskPane=map.createPane('imageryMaskPane');maskPane.style.zIndex='350';maskPane.style.pointerEvents='none';
+const maskSvg=L.DomUtil.create('svg','',maskPane);maskSvg.setAttribute('width','100%');maskSvg.setAttribute('height','100%');maskSvg.style.position='absolute';maskSvg.style.inset='0';maskSvg.style.overflow='hidden';maskSvg.style.pointerEvents='none';maskSvg.style.background='transparent';
+const scaleCtl=L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
+let layers=[],drawings=L.featureGroup().addTo(map),drawTool=null,selectedLayerIndex=0,highlight=null;
+const selectedFeatureRefs=new Set(); let querySelectionOverlay=null; let insertGridOn=false,insertFrameOn=false; let insetMapCounter=0; const insetMaps=[];
+let currentView='data',layoutTitle='GIS Idris Map',legendVisible=true,northVisible=true,scaleVisible=true;
+let northArrowStyle='classic', scaleBarStyle='alternating';
+const neatlineConfig={inset:2,color:'#182f43',thickness:2,style:'solid',opacity:1,radius:0,compression:0};
+function applyNeatlineStyle(){const fr=$('insertFrameOverlay');if(fr){fr.style.inset=neatlineConfig.inset+'%';fr.style.borderColor=neatlineConfig.color;fr.style.borderWidth=neatlineConfig.thickness+'px';fr.style.borderStyle=neatlineConfig.style;fr.style.opacity=String(neatlineConfig.opacity);fr.style.borderRadius=neatlineConfig.radius+'px';fr.style.outline='none'}const mapEl=$('map');if(mapEl){const inset=Math.max(0,Math.min(45,neatlineConfig.inset+neatlineConfig.compression));mapEl.style.clipPath=insertFrameOn?`inset(${inset}% round ${neatlineConfig.radius}px)`:'none';mapEl.style.webkitClipPath=mapEl.style.clipPath}const layer=$('insetMapsLayer');if(layer){layer.style.clipPath=insertFrameOn?`inset(${Math.max(0,Math.min(45,neatlineConfig.inset+neatlineConfig.compression))}%)`:'none'}}
+function editFrameOptions(){const inset=prompt('Neatline inset / expansion (%) — smaller value expands the map frame; larger value compresses it inward',String(neatlineConfig.inset));if(inset===null)return;neatlineConfig.inset=Math.max(0,Math.min(45,Number(inset)||0));const compression=prompt('Additional map compression (%) (0 = none; negative values expand map toward frame)',String(neatlineConfig.compression));if(compression!==null)neatlineConfig.compression=Math.max(-20,Math.min(20,Number(compression)||0));const color=prompt('Neatline colour (CSS colour name or hex)',neatlineConfig.color);if(color)neatlineConfig.color=color;const thickness=prompt('Neatline thickness in pixels (0–20)',String(neatlineConfig.thickness));if(thickness!==null)neatlineConfig.thickness=Math.max(0,Math.min(20,Number(thickness)||0));const style=prompt('Neatline style: solid, dashed, dotted, double',neatlineConfig.style);if(['solid','dashed','dotted','double'].includes((style||'').toLowerCase()))neatlineConfig.style=style.toLowerCase();const opacity=prompt('Neatline opacity from 0 to 1',String(neatlineConfig.opacity));if(opacity!==null)neatlineConfig.opacity=Math.max(0,Math.min(1,Number(opacity)||0));const radius=prompt('Corner rounding in pixels (0 = square corners)',String(neatlineConfig.radius));if(radius!==null)neatlineConfig.radius=Math.max(0,Math.min(80,Number(radius)||0));if(neatlineConfig.thickness===0)$('insertFrameOverlay').style.borderWidth='0';applyNeatlineStyle();$('insertFrameOverlay').style.display=insertFrameOn?'block':'none';document.body.classList.toggle('neatline-clip',currentView==='layout'&&insertFrameOn);status('Neatline options applied: inset, compression/expansion, colour, thickness, line style, opacity and corners')}
+const scaleDisplay={showStatement:true,statement:'Scale',showRatio:true,showBar:true};
+function updateScaleAnnotations(){
+ const c=scaleCtl.getContainer();if(!c)return;
+ let a=c.querySelector('.scale-annotations');
+ if(!a){a=document.createElement('div');a.className='scale-annotations';c.appendChild(a)}
+ const lat=map.getCenter().lat, zoom=map.getZoom();
+ const metersPerPixel=156543.03392*Math.cos(lat*Math.PI/180)/Math.pow(2,zoom);
+ const denominator=Math.max(1,Math.round(metersPerPixel/0.000264583333));
+ const ratio='1:'+denominator.toLocaleString('en-US');
+ a.innerHTML=(scaleDisplay.showStatement?'<div class="scale-statement">'+esc(scaleDisplay.statement||'Scale')+'</div>':'')+(scaleDisplay.showRatio?'<div class="scale-ratio">'+ratio+'</div>':'');
+ a.style.display=(scaleDisplay.showStatement||scaleDisplay.showRatio)?'block':'none';
+}
+map.on('zoomend moveend',updateScaleAnnotations);
+
+const gridConfig={type:'geographic',interval:0.05,labels:true,color:'#263f55',width:1,fontSize:10,format:'decimal'};
+const colors=['#2c85bd','#27a779','#d99127','#a56bd2','#d05b5b','#2b9da6'];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function download(name,content,type='application/json'){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+function normalize(g){if(!g)throw Error('Empty GeoJSON');if(g.type==='FeatureCollection')return g;if(g.type==='Feature')return {type:'FeatureCollection',features:[g]};if(g.type&&g.coordinates)return {type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:g}]};throw Error('Unsupported GeoJSON structure')}
+function setBasemap(key){if(!(key in basemaps))return;if(activeBase&&map.hasLayer(activeBase))map.removeLayer(activeBase);activeBase=basemaps[key];if(activeBase){activeBase.addTo(map);activeBase.bringToBack()}$('basemap').value=key;basemapLabel();drawImageryMask()}
+
+function renderCoordinateGrid(){const host=$('insertGridOverlay');if(!host)return;host.innerHTML='';if(!insertGridOn)return;const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.setAttribute('preserveAspectRatio','none');const add=(tag,attrs,text)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(text!==undefined)e.textContent=text;svg.appendChild(e);return e};const bounds=map.getBounds();let interval=Math.max(.0001,Number(gridConfig.interval)||.05);if(gridConfig.type==='screen'){const step=Math.max(10,Math.min(200,interval));for(let x=0;x<=w;x+=step)add('line',{x1:x,y1:0,x2:x,y2:h,stroke:gridConfig.color,'stroke-width':gridConfig.width});for(let y=0;y<=h;y+=step)add('line',{x1:0,y1:y,x2:w,y2:y,stroke:gridConfig.color,'stroke-width':gridConfig.width})}else{const b=bounds;let xStart=Math.floor(b.getWest()/interval)*interval,xEnd=Math.ceil(b.getEast()/interval)*interval,yStart=Math.floor(b.getSouth()/interval)*interval,yEnd=Math.ceil(b.getNorth()/interval)*interval;const coordLabel=(v)=>gridConfig.format==='dms'?(()=>{const a=Math.abs(v),d=Math.floor(a),m=Math.floor((a-d)*60),sec=(((a-d)*60-m)*60).toFixed(0);return `${d}°${m}′${sec}″`})():v.toFixed(Math.min(6,Math.max(0,String(interval).split('.')[1]?.length||0)));for(let x=xStart;x<=xEnd+interval/100;x+=interval){const p1=map.latLngToContainerPoint([b.getSouth(),x]),p2=map.latLngToContainerPoint([b.getNorth(),x]);add('line',{x1:p1.x,y1:p1.y,x2:p2.x,y2:p2.y,stroke:gridConfig.color,'stroke-width':gridConfig.width});if(gridConfig.labels&&p1.x>=0&&p1.x<=w)add('text',{x:p1.x+3,y:h-4,fill:gridConfig.color,'font-size':gridConfig.fontSize,'paint-order':'stroke','stroke':'white','stroke-width':3},coordLabel(x)+'°')};for(let y=yStart;y<=yEnd+interval/100;y+=interval){const p1=map.latLngToContainerPoint([y,b.getWest()]),p2=map.latLngToContainerPoint([y,b.getEast()]);add('line',{x1:p1.x,y1:p1.y,x2:p2.x,y2:p2.y,stroke:gridConfig.color,'stroke-width':gridConfig.width});if(gridConfig.labels&&p1.y>=0&&p1.y<=h)add('text',{x:3,y:p1.y-3,fill:gridConfig.color,'font-size':gridConfig.fontSize,'paint-order':'stroke','stroke':'white','stroke-width':3},coordLabel(y)+'°')}}host.appendChild(svg)}
+map.on('moveend zoomend resize',()=>{if(insertGridOn)renderCoordinateGrid()});
+/* ---------- Layers ---------- */
+function popupHtml(o,f){return '<b>'+esc(o.name)+'</b><br>'+Object.entries(f.properties||{}).slice(0,18).map(([k,v])=>'<b>'+esc(k)+':</b> '+esc(v)).join('<br>')}
+function makeLeaflet(o){
+ const color=o.color,st=o.style||{};
+ return L.geoJSON(o.geojson,{style:()=>({color:st.color||color,weight:st.weight??2,fillColor:st.fillColor||color,fillOpacity:st.mode==='hollow'||st.mode==='outline'?0:(st.fillOpacity??.16),dashArray:st.lineStyle==='dash'?'8 5':st.lineStyle==='dot'?'2 5':null}),pointToLayer:(f,ll)=>{const sym=st.pointSymbol||'circle',glyphs={hospital:'✚',clinic:'+',school:'▣',mosque:'☪',settlement:'●',tree:'♣',building:'▥',water:'≋',triangle:'▲',square:'■'};if(sym!=='circle'){const glyph=glyphs[sym]||'●',sz=Math.max(16,(st.radius??5)*2+8);return L.marker(ll,{icon:L.divIcon({className:'',html:'<span class="symbol-marker" style="width:'+sz+'px;height:'+sz+'px;background:'+(st.fillColor||color)+';color:'+(st.color||color)+';font-size:'+Math.max(11,sz*.72)+'px">'+glyph+'</span>',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]}),keyboard:true,title:String(f.properties?.name||sym)})}return L.circleMarker(ll,{radius:st.radius??5,color:st.color||color,fillColor:st.fillColor||color,fillOpacity:st.fillOpacity??.9,weight:st.weight??2,dashArray:st.lineStyle==='dash'?'8 5':st.lineStyle==='dot'?'2 5':null})},
+  onEachFeature:(f,l)=>{l.on('click',()=>{const i=layers.indexOf(o);if(i>=0){selectedLayerIndex=i;selectedFeatureRefs.add(o.geojson.features.indexOf(f)+':'+i);renderLayers();refreshAttributes();updateInsertSelectionStatus();updateSelectionPanel();try{if(l.setStyle)l.setStyle({color:'#ff3b24',weight:4,fillOpacity:.3});else if(l.setRadius)l.setStyle({color:'#ff3b24',weight:3})}catch(e){}}});l.bindPopup(()=>popupHtml(o,f));const labelField=st.labelField;const labelValue=labelField?(f.properties||{})[labelField]:null;if(labelValue!==undefined&&labelValue!==null&&String(labelValue).trim()!==''){const halo=st.labelHalo==='none'?'':'-webkit-text-stroke:2px white;paint-order:stroke fill;text-shadow:1px 1px 1px white,-1px -1px 1px white;';const labelHtml='<span style="font:600 '+Math.max(8,Math.min(32,st.labelSize||12))+'px/1.2 Arial,sans-serif;color:'+(st.labelColor||'#202020')+';white-space:nowrap;'+halo+'">'+esc(labelValue)+'</span>';l.bindTooltip(labelHtml,{permanent:true,direction:st.labelPlacement==='top'?'top':'center',className:'gis-feature-label',opacity:1,interactive:false,offset:st.labelPlacement==='top'?[0,-5]:[0,0]});}}});
+}
+function addLayer(name,geo,color,zoom=true,visible=true){
+ geo=normalize(geo);
+ const o={name,geojson:geo,color,visible};
+ o.leaflet=makeLeaflet(o);if(visible)o.leaflet.addTo(map);
+ layers.push(o);selectedLayerIndex=layers.length-1;renderLayers();
+ if(zoom&&visible){try{map.fitBounds(o.leaflet.getBounds(),{padding:[18,18],maxZoom:15})}catch(e){}}
+ status('Loaded '+name+' · '+geo.features.length+' features');return o;
+}
+function rebuildLayer(o){map.removeLayer(o.leaflet);o.leaflet=makeLeaflet(o);if(o.visible)o.leaflet.addTo(map);applyOrder();renderLayers()}
+function applyOrder(){layers.forEach(o=>{if(o.visible&&o.leaflet.bringToFront)o.leaflet.bringToFront()});drawings.bringToFront&&drawings.bringToFront()}
+
+/* ---------- Layer naming and vector symbology ---------- */
+function openLayerSymbology(o){
+ const idx=layers.indexOf(o); if(idx<0)return;
+ const p=o.style||{};
+ modal('Layer name & symbology',
+ '<div class="field"><label>Layer name</label><input id="symLayerName" value="'+esc(o.name)+'"></div>'+
+ '<div class="field"><label>Cartographic symbol library</label><select id="symPreset"><option value="default">Default symbol</option><option value="hospital">Hospital / health facility</option><option value="clinic">Clinic / medical centre</option><option value="school">School / university</option><option value="mosque">Mosque</option><option value="settlement">Settlement / town</option><option value="building">Building</option><option value="orchard">Orchard / plantation</option><option value="forest">Forest / vegetation</option><option value="water">Water body</option><option value="road">Road / transport</option><option value="river">River / stream</option><option value="boundary">Administrative boundary</option></select></div>'+
+ '<div class="symbology-grid">'+
+ '<div class="field"><label>Geometry style</label><select id="symMode"><option value="simple">Single symbol</option><option value="hollow">Hollow / no fill</option><option value="fill">Filled polygon</option><option value="outline">Outline only</option><option value="categorized">Categorized (by field)</option><option value="graduated">Graduated (numeric field)</option></select></div>'+
+ '<div class="field"><label>Fill colour</label><input id="symFill" type="color" value="'+(p.fillColor||o.color)+'"></div>'+
+ '<div class="field"><label>Outline colour</label><input id="symStroke" type="color" value="'+(p.color||o.color)+'"></div>'+
+ '<div class="field"><label>Outline width (px)</label><input id="symWidth" type="number" min="0" max="20" step=".5" value="'+(p.weight??2)+'"></div>'+
+ '<div class="field"><label>Fill opacity (%)</label><input id="symOpacity" type="number" min="0" max="100" value="'+(Math.round((p.fillOpacity??.16)*100))+'"></div>'+
+ '<div class="field"><label>Point size (px)</label><input id="symPointSize" type="number" min="1" max="30" value="'+(p.radius??5)+'"></div>'+
+ '<div class="field"><label>Line style</label><select id="symLine"><option value="solid">Solid</option><option value="dash">Dashed</option><option value="dot">Dotted</option></select></div>'+
+ '<div class="field"><label>Point symbol</label><select id="symPoint"><option value="circle">Circle</option><option value="square">Square</option><option value="triangle">Triangle</option><option value="hospital">Hospital ✚</option><option value="clinic">Clinic +</option><option value="school">School ▣</option><option value="mosque">Mosque ☪</option><option value="settlement">Settlement ●</option><option value="tree">Tree / orchard ♣</option><option value="building">Building ▥</option><option value="water">Water ≋</option></select></div>'+
+ '<div class="field"><label>Class field</label><select id="symField"><option value="">Choose field</option>'+Object.keys(o.geojson.features[0]?.properties||{}).map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('')+'</select></div>'+
+ '<div style="grid-column:1/-1;border-top:1px solid #d8e1e8;padding-top:9px;margin-top:4px"><b>Labels</b><p class="help">Display text from an attribute-table field on the map.</p></div>'+
+ '<div class="field"><label>Label field</label><select id="symLabelField"><option value="">No labels</option>'+Object.keys(o.geojson.features[0]?.properties||{}).map(k=>'<option value="'+esc(k)+'">'+esc(k)+'</option>').join('')+'</select></div>'+
+ '<div class="field"><label>Label font size (px)</label><input id="symLabelSize" type="number" min="8" max="32" value="'+(p.labelSize??12)+'"></div>'+
+ '<div class="field"><label>Label text colour</label><input id="symLabelColor" type="color" value="'+(p.labelColor||'#202020')+'"></div>'+
+ '<div class="field"><label>Label halo / outline</label><select id="symLabelHalo"><option value="white">White halo</option><option value="none">No halo</option></select></div>'+
+ '<div class="field"><label>Label placement</label><select id="symLabelPlacement"><option value="center">Center / feature anchor</option><option value="top">Above feature</option></select></div>'+
+ '<div class="field"><label>Number of classes (graduated)</label><select id="symClasses"><option>3</option><option selected>5</option><option>7</option><option>9</option></select></div>'+
+ '</div><div class="field"><label>Preview</label><div class="sym-preview"><div class="sym-swatch" id="symPreviewSwatch"></div></div></div>'+
+ '<p class="help">Categorized and graduated modes use a basic generated palette. For cartographic quality, verify class breaks and symbols before export.</p>',
+ ()=>{
+   const name=$('symLayerName').value.trim(); if(!name)throw Error('Layer name cannot be empty.');
+   o.name=name;
+   const preset=$('symPreset').value; const presetStyle={hospital:{color:'#b91c1c',fillColor:'#fee2e2',pointSymbol:'hospital',radius:9,fillOpacity:.8},clinic:{color:'#dc2626',fillColor:'#fff1f2',pointSymbol:'clinic',radius:8,fillOpacity:.8},school:{color:'#7c3aed',fillColor:'#ede9fe',pointSymbol:'school',radius:8,fillOpacity:.8},mosque:{color:'#0f766e',fillColor:'#ccfbf1',pointSymbol:'mosque',radius:8,fillOpacity:.8},settlement:{color:'#92400e',fillColor:'#fef3c7',pointSymbol:'settlement',radius:7,fillOpacity:.85},building:{color:'#475569',fillColor:'#cbd5e1',pointSymbol:'building',radius:7,fillOpacity:.8},orchard:{color:'#15803d',fillColor:'#bbf7d0',pointSymbol:'tree',radius:7,fillOpacity:.55,mode:'fill'},forest:{color:'#166534',fillColor:'#86efac',fillOpacity:.65,mode:'fill'},water:{color:'#0284c7',fillColor:'#7dd3fc',fillOpacity:.65,mode:'fill',pointSymbol:'water'},road:{color:'#d97706',fillColor:'#fef3c7',weight:3,lineStyle:'solid'},river:{color:'#0284c7',fillColor:'#bae6fd',weight:2,lineStyle:'solid'},boundary:{color:'#7f1d1d',fillColor:'#fecaca',fillOpacity:.05,weight:2,lineStyle:'dash',mode:'outline'}}; const ps=presetStyle[preset]||{}; o.style={mode:ps.mode||$('symMode').value,fillColor:ps.fillColor||$('symFill').value,color:ps.color||$('symStroke').value,weight:ps.weight??Number($('symWidth').value),fillOpacity:ps.fillOpacity??Math.max(0,Math.min(100,Number($('symOpacity').value)))/100,radius:ps.radius??Math.max(1,Math.min(30,Number($('symPointSize').value))),lineStyle:ps.lineStyle||$('symLine').value,pointSymbol:ps.pointSymbol||$('symPoint').value,preset,field:$('symField').value,classes:Number($('symClasses').value),labelField:$('symLabelField').value,labelSize:Math.max(8,Math.min(32,Number($('symLabelSize').value)||12)),labelColor:$('symLabelColor').value,labelHalo:$('symLabelHalo').value,labelPlacement:$('symLabelPlacement').value};
+   o.color=o.style.color;
+   rebuildLayer(o); selectedLayerIndex=layers.indexOf(o); renderLayers(); status('Updated name and symbology for '+o.name);
+ });
+ const presetEl=$('symPreset');presetEl.onchange=()=>{const q=presetEl.value,vals={hospital:['#b91c1c','#fee2e2','hospital'],clinic:['#dc2626','#fff1f2','clinic'],school:['#7c3aed','#ede9fe','school'],mosque:['#0f766e','#ccfbf1','mosque'],settlement:['#92400e','#fef3c7','settlement'],building:['#475569','#cbd5e1','building'],orchard:['#15803d','#bbf7d0','tree'],forest:['#166534','#86efac','tree'],water:['#0284c7','#7dd3fc','water'],road:['#d97706','#fef3c7','circle'],river:['#0284c7','#bae6fd','water'],boundary:['#7f1d1d','#fecaca','circle']}[q];if(vals){stroke.value=vals[0];fill.value=vals[1];$('symPoint').value=vals[2];preview()}};
+  $('symLabelField').value=p.labelField||'';
+ $('symLabelHalo').value=p.labelHalo||'white';
+ $('symLabelPlacement').value=p.labelPlacement||'center';
+ const mode=$('symMode'),fill=$('symFill'),stroke=$('symStroke'),opacity=$('symOpacity'),swatch=$('symPreviewSwatch');
+ function preview(){swatch.style.background=fill.value+Math.round(Math.max(0,Math.min(100,Number(opacity.value)))*2.55).toString(16).padStart(2,'0');swatch.style.borderColor=stroke.value;swatch.style.borderWidth=Math.max(0,Math.min(20,Number($('symWidth').value)))+'px'}
+ [mode,fill,stroke,opacity,$('symWidth')].forEach(el=>el.addEventListener('input',preview));preview();
+}
+
+function removeLayerObject(o){if(!o||!layers.includes(o))return;if(!confirm('Remove layer "'+o.name+'"?'))return;try{map.removeLayer(o.leaflet)}catch(e){}layers.splice(layers.indexOf(o),1);selectedLayerIndex=Math.max(0,Math.min(selectedLayerIndex,layers.length-1));renderLayers();status('Layer removed: '+o.name)}
+let contextLayer=null;
+function showLayerContextMenu(o,x,y){contextLayer=o;const m=$('layerContextMenu');$('layerContextHeading').textContent=o.name;m.style.display='block';const w=m.offsetWidth||220,h=m.offsetHeight||350;m.style.left=Math.max(6,Math.min(x,innerWidth-w-6))+'px';m.style.top=Math.max(6,Math.min(y,innerHeight-h-6))+'px'}
+function hideLayerContextMenu(){$('layerContextMenu').style.display='none';contextLayer=null}
+document.addEventListener('click',e=>{if(!e.target.closest('#layerContextMenu'))hideLayerContextMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape')hideLayerContextMenu()});
+$('layerContextMenu').querySelectorAll('[data-layer-action]').forEach(b=>b.addEventListener('click',()=>{const o=contextLayer,action=b.dataset.layerAction;if(!o)return;selectedLayerIndex=layers.indexOf(o);hideLayerContextMenu();renderLayers();if(action==='attribute'){const pane=$('attributePane');if(pane.style.display!=='block')toggleAttributes();else renderAttributes();status('Attribute table: '+o.name)}else if(action==='zoom'){try{const bounds=o.leaflet.getBounds();if(bounds&&bounds.isValid())map.fitBounds(bounds,{padding:[18,18],maxZoom:17});else status('This layer has no mappable extent')}catch(e){status('Could not zoom to this layer')}}else if(action==='properties'){openLayerSymbology(o)}else if(action==='rename'){const n=prompt('Rename layer',o.name);if(n&&n.trim()){o.name=n.trim();renderLayers();status('Renamed layer to '+o.name)}}else if(action==='visibility'){o.visible=!o.visible;if(o.visible)o.leaflet.addTo(map);else map.removeLayer(o.leaflet);applyOrder();renderLayers();refreshLayoutOverlays();status(o.name+(o.visible?' shown':' hidden'))}else if(action==='active'){status('Active layer: '+o.name)}else if(action==='up'||action==='down'){const i=layers.indexOf(o),j=action==='up'?i+1:i-1;if(j>=0&&j<layers.length){[layers[i],layers[j]]=[layers[j],layers[i]];selectedLayerIndex=j;applyOrder();renderLayers()}}else if(action==='remove'){removeLayerObject(o)}}));
+
+function renderLayers(){
+ const root=$('layerList');root.innerHTML='';
+ if(!layers.length)root.innerHTML='<p class="help">No layers loaded yet.</p>';
+ layers.slice().reverse().forEach(o=>{
+  const ix=layers.indexOf(o),d=document.createElement('div');d.className='layerrow';if(ix===selectedLayerIndex)d.style.background='#eaf4fb';
+  d.innerHTML='<input type="checkbox" '+(o.visible?'checked':'')+' title="Layer visibility"><div class="lname" title="Click to select · double-click to rename">'+esc(o.name)+'<small>'+o.geojson.features.length+' features</small></div><input type="color" value="'+o.color+'" title="Layer colour"><button title="Zoom to layer">⌖</button><button title="Move up">▲</button><button title="Move down">▼</button><button title="Layer name and symbology" class="layerSymbologyBtn">S</button><button class="danger" title="Remove layer">×</button>';
+  const ins=d.querySelectorAll('input'),btns=d.querySelectorAll('button');
+  ins[0].onchange=()=>{o.visible=ins[0].checked;if(o.visible){o.leaflet.addTo(map);applyOrder()}else map.removeLayer(o.leaflet);refreshLayoutOverlays()};
+  ins[1].onchange=()=>{o.color=ins[1].value;o.leaflet.setStyle({color:o.color,fillColor:o.color});o.leaflet.eachLayer(l=>{if(l.setStyle&&l instanceof L.CircleMarker)l.setStyle({color:o.color,fillColor:o.color})});refreshLayoutOverlays()};
+  btns[0].onclick=()=>{try{map.fitBounds(o.leaflet.getBounds(),{padding:[18,18],maxZoom:17})}catch(e){}};
+  btns[1].onclick=()=>{const i=layers.indexOf(o);if(i<layers.length-1){[layers[i],layers[i+1]]=[layers[i+1],layers[i]];selectedLayerIndex=i+1;applyOrder();renderLayers()}};
+  btns[2].onclick=()=>{const i=layers.indexOf(o);if(i>0){[layers[i],layers[i-1]]=[layers[i-1],layers[i]];selectedLayerIndex=i-1;applyOrder();renderLayers()}};
+  btns[4].onclick=()=>removeLayerObject(o);
+  const symBtn=d.querySelector('.layerSymbologyBtn');if(symBtn)symBtn.onclick=(ev)=>{ev.stopPropagation();openLayerSymbology(o)};
+  d.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();selectedLayerIndex=layers.indexOf(o);renderLayers();showLayerContextMenu(o,ev.clientX,ev.clientY)});
+   const ln=d.querySelector('.lname');
+  ln.onclick=()=>{selectedLayerIndex=layers.indexOf(o);renderLayers();status('Selected layer: '+o.name)};
+  ln.ondblclick=()=>{const n=prompt('Rename layer',o.name);if(n&&n.trim()){o.name=n.trim();renderLayers()}};
+  root.appendChild(d)});
+ const activeSel=$('activeLayerSelect');if(activeSel){const old=activeSel.value;activeSel.innerHTML=layers.length?layers.map((o,i)=>'<option value="'+i+'">'+esc(o.name)+'</option>').join(''):'<option value="">No layers loaded</option>';activeSel.value=String(selectedLayerIndex);activeSel.onchange=()=>{const i=Number(activeSel.value);if(Number.isInteger(i)&&layers[i]){selectedLayerIndex=i;renderLayers();status('Active layer: '+layers[i].name)}}}
+ const maskSel=$('maskLayer');if(maskSel){const old=maskSel.value;maskSel.innerHTML='<option value="">No mask (show full basemap)</option>'+layers.map((o,i)=>'<option value="'+i+'">'+esc(o.name)+'</option>').join('');if(imageryMaskIndex!==null&&imageryMaskIndex<layers.length)maskSel.value=String(imageryMaskIndex);else maskSel.value=old!==''&&Number(old)<layers.length?old:''}
+ const sA=$('inputA'),sB=$('inputB'),oa=parseInt(sA.value,10),ob=parseInt(sB.value,10);
+ [sA,sB].forEach(s=>{s.innerHTML='';layers.forEach((o,i)=>s.add(new Option(o.name,String(i))))});
+ if(layers.length){
+  sA.value=String(Number.isInteger(oa)&&oa<layers.length?oa:Math.min(selectedLayerIndex,layers.length-1));
+  const defB=layers.length>1?(parseInt(sA.value,10)===0?1:0):0;
+  sB.value=String(Number.isInteger(ob)&&ob<layers.length?ob:defB);
+ }
+ refreshLayoutOverlays();refreshAttributes();
+}
+function drawingsFeatures(){
+ const out=[];
+ drawings.eachLayer(l=>{try{
+  if(l instanceof L.Circle&&l.getRadius){const c=l.getLatLng();const f=turf.circle([c.lng,c.lat],l.getRadius()/1000,{steps:64,units:'kilometers'});f.properties={shape:'circle',radius_m:Math.round(l.getRadius()*100)/100};out.push(f)}
+  else if(l.toGeoJSON)out.push(l.toGeoJSON());
+ }catch(e){}});
+ return out;
+}
+function visibleFC(){const features=[];layers.forEach(o=>{if(o.visible)features.push(...o.geojson.features)});features.push(...drawingsFeatures());return {type:'FeatureCollection',features}}
+
+/* ---------- Drawing ---------- */
+function stopDraw(){if(drawTool){drawTool.disable();drawTool=null}}
+function startDraw(kind){stopMeasure(false);stopDraw();const opt={shapeOptions:{color:'#e46e32',weight:3,fillOpacity:.18}};drawTool=kind==='point'?new L.Draw.Marker(map):kind==='line'?new L.Draw.Polyline(map,opt):kind==='polygon'?new L.Draw.Polygon(map,opt):kind==='rectangle'?new L.Draw.Rectangle(map,opt):new L.Draw.Circle(map,opt);drawTool.enable();status('Drawing '+kind+' — finish on the map')}
+$('drawPoint').onclick=()=>startDraw('point');$('drawLine').onclick=()=>startDraw('line');$('drawPolygon').onclick=()=>startDraw('polygon');$('drawRectangle').onclick=()=>startDraw('rectangle');$('drawCircle').onclick=()=>startDraw('circle');
+let digitizeMode=false;const digitizedPending=[];
+map.on(L.Draw.Event.CREATED,e=>{stopDraw();const l=e.layer;if(digitizeMode){digitizeMode=false;const cat=$('digitizeCategory').value,name=$('digitizeFeatureName').value.trim();let feature=l.toGeoJSON();feature.properties={...(feature.properties||{}),name:name||cat+' '+(digitizedPending.length+1),feature_type:cat,source:'Digitized in GIS Idris'};digitizedPending.push(feature);drawings.addLayer(l);l.bindPopup('<b>'+esc(feature.properties.name)+'</b><br>'+esc(cat)+' · pending save');$('digitizeStatus').textContent=digitizedPending.length+' feature(s) ready to save to '+($('digitizeLayerName').value.trim()||cat+'s')+'.';status('Digitized '+cat+' feature · click Save to vector layer');return}drawings.addLayer(l);l.bindPopup('User drawing · use “Drawings → layer” to analyse, or Export GeoJSON to save');status('Drawing added')});
+function updateDigitizeDefaults(){const cat=$('digitizeCategory').value,geom=$('digitizeGeometry');const line=['Road','Railway','Waterway'].includes(cat),point=['Place','Settlement','Building'].includes(cat);geom.value=line?'line':point?'point':'polygon';const defaults={'Road':'Roads','Railway':'Railways','Waterway':'Waterways','Water body':'Water bodies','Place':'Places','Settlement':'Settlements','Building':'Buildings','Boundary':'Boundaries','Land use':'Land use','Other':'Other features'};$('digitizeLayerName').value=defaults[cat]||cat+'s'}
+$('digitizeCategory').onchange=updateDigitizeDefaults;
+$('digitizeStart').onclick=()=>{const geom=$('digitizeGeometry').value;digitizeMode=true;startDraw(geom);status('Digitizing '+$('digitizeCategory').value+' · finish the geometry on the map')};
+$('digitizeSave').onclick=()=>{if(!digitizedPending.length)return alert('Draw at least one feature first.');const name=$('digitizeLayerName').value.trim();if(!name)return alert('Enter a vector layer name.');let target=layers.find(o=>o.name.toLowerCase()===name.toLowerCase());if(target){target.geojson.features.push(...digitizedPending.splice(0));rebuildLayer(target);selectedLayerIndex=layers.indexOf(target);renderLayers();refreshAttributes();status('Added features to vector layer '+target.name)}else{const features=digitizedPending.splice(0);addLayer(name,{type:'FeatureCollection',features},colors[layers.length%colors.length],false,true);status('Created vector layer '+name+' · '+features.length+' feature(s)')}drawings.clearLayers();$('digitizeStatus').textContent='Saved to '+name+'. Continue drawing to add more features.'};
+$('undoBtn').onclick=()=>{const a=drawings.getLayers();if(a.length)drawings.removeLayer(a[a.length-1]);status('Last drawing removed')};
+$('clearDrawings').onclick=()=>{if(drawings.getLayers().length&&confirm('Remove all drawings?')){drawings.clearLayers();status('Drawings cleared')}};
+$('drawingsToLayer').onclick=()=>{const f=drawingsFeatures();if(!f.length)return alert('Draw something first.');drawings.clearLayers();addLayer('Drawings '+new Date().toLocaleTimeString(),{type:'FeatureCollection',features:f},'#e46e32',false)};
+
+/* ---------- Measure ---------- */
+const mGroup=L.layerGroup().addTo(map);let measure=null;
+function stopMeasure(clear){if(measure){map.off('click',measure.onClick);map.off('dblclick',measure.onDbl);map.doubleClickZoom.enable();map.getContainer().style.cursor='';measure=null}if(clear)mGroup.clearLayers()}
+const fmtLen=km=>km<1?(km*1000).toFixed(2)+' m':km.toFixed(4)+' km ('+(km*1000).toFixed(1)+' m)';
+function startMeasure(mode){
+ stopDraw();stopMeasure(true);map.doubleClickZoom.disable();map.getContainer().style.cursor='crosshair';
+ const pts=[];let shape=null;
+ const coords=()=>pts.map(p=>[p.lng,p.lat]);
+ const text=()=>{if(pts.length<2)return 'Click points on the map…';
+  const len=turf.length(turf.lineString(coords()),{units:'kilometers'});
+  if(mode==='area'&&pts.length>2){const ring=coords();ring.push(ring[0]);const a=turf.area(turf.polygon([ring])),per=turf.length(turf.lineString(ring),{units:'kilometers'});return 'Area '+a.toFixed(2)+' m² ('+(a/10000).toFixed(4)+' ha) · Perimeter '+fmtLen(per)}
+  return 'Distance '+fmtLen(len)};
+ const update=()=>{if(shape)mGroup.removeLayer(shape);if(pts.length>1){shape=(mode==='area'&&pts.length>2)?L.polygon(pts,{color:'#e4572e',weight:3,fillOpacity:.15}):L.polyline(pts,{color:'#e4572e',weight:3,dashArray:'6 4'});mGroup.addLayer(shape)}status(text())};
+ const onClick=e=>{map.closePopup();const last=pts[pts.length-1];if(last&&map.distance(last,e.latlng)<0.01)return;pts.push(e.latlng);mGroup.addLayer(L.circleMarker(e.latlng,{radius:4,color:'#e4572e',fillColor:'#e4572e',fillOpacity:1}));update()};
+ const onDbl=()=>{const last=pts[pts.length-1];stopMeasure(false);if(last&&pts.length>1)L.popup().setLatLng(last).setContent(text()).openOn(map)};
+ measure={onClick,onDbl};map.on('click',onClick);map.on('dblclick',onDbl);status(mode==='area'?'Measure area — click vertices, double-click to finish':'Measure distance — click points, double-click to finish');
+}
+$('measureBtn').onclick=()=>startMeasure('distance');$('measureAreaBtn').onclick=()=>startMeasure('area');
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){cancelFlag=true;stopDraw();stopMeasure(true);status('Cancelled')}});
+
+/* ---------- Go to coordinate ---------- */
+$('gotoBtn').onclick=()=>{
+ const crs=$('crsSelect').value,s=prompt(crs==='EPSG:4326'?'Enter latitude, longitude (decimal degrees)':'Enter Easting, Northing in '+crs+' (metres)','');if(!s)return;
+ const n=s.split(/[\s,;]+/).filter(Boolean).map(Number);if(n.length<2||n.some(x=>!Number.isFinite(x)))return alert('Enter two numbers separated by a comma or space.');
+ try{const ll=crs==='EPSG:4326'?[n[1],n[0]]:toWGS(crs,n[0],n[1]);
+  if(!(Math.abs(ll[1])<=90&&Math.abs(ll[0])<=180))throw Error('Coordinate is outside valid range for the selected CRS');
+  const m=L.marker([ll[1],ll[0]]);drawings.addLayer(m);m.bindPopup('Go to: '+esc(s)+'<br>'+esc(crs)).openPopup();map.setView([ll[1],ll[0]],17);status('Moved to '+s);
+ }catch(e){alert('Could not go to coordinate: '+e.message)}};
+
+/* ---------- Basemap, CRS display ---------- */
+$('basemap').onchange=()=>{setBasemap($('basemap').value);status('Basemap changed to '+$('basemap').selectedOptions[0].text+' — loading tiles')};
+Object.values(basemaps).filter(Boolean).forEach(b=>b.on('tileerror',()=>status('Basemap tile error — check internet connection or tile service access.')));
+function drawImageryMask(){
+ if(!maskSvg)return;maskSvg.innerHTML='';if(imageryMaskIndex===null||!layers[imageryMaskIndex]||!layers[imageryMaskIndex].visible)return;
+ const o=layers[imageryMaskIndex],size=map.getSize(),path=[];
+ const ringPath=ring=>ring.map((c,i)=>{const p=map.latLngToContainerPoint([c[1],c[0]]);return (i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)}).join(' ')+' Z';
+ const addGeom=g=>{if(!g)return;if(g.type==='Polygon')g.coordinates.forEach(r=>path.push(ringPath(r)));else if(g.type==='MultiPolygon')g.coordinates.forEach(poly=>poly.forEach(r=>path.push(ringPath(r))))};
+ o.geojson.features.forEach(f=>addGeom(f.geometry));if(!path.length){status('Imagery mask needs polygon features');return}
+ const ns='http://www.w3.org/2000/svg',p=document.createElementNS(ns,'path');p.setAttribute('d','M0 0H'+size.x+'V'+size.y+'H0Z '+path.join(' '));p.setAttribute('fill','#fff');p.setAttribute('fill-rule','evenodd');p.setAttribute('fill-opacity','1');maskSvg.setAttribute('viewBox','0 0 '+size.x+' '+size.y);maskSvg.appendChild(p);
+}
+function restoreImageryMaskBoundary(){if(imageryMaskIndex===null)return;const old=layers[imageryMaskIndex];if(old&&old.leaflet&&old._maskOriginalFillOpacity!==undefined){try{old.leaflet.setStyle({fillOpacity:old._maskOriginalFillOpacity})}catch(e){}delete old._maskOriginalFillOpacity}}
+function applyImageryMaskBoundary(i){const o=layers[i];if(!o||!o.leaflet)return;const sty=o.style||{};o._maskOriginalFillOpacity=sty.mode==='hollow'||sty.mode==='outline'?0:(sty.fillOpacity??.16);try{o.leaflet.setStyle({fillOpacity:0});o.leaflet.eachLayer(l=>{if(l.setStyle&&l.feature&&['Polygon','MultiPolygon'].includes(l.feature.geometry?.type))l.setStyle({fillOpacity:0})})}catch(e){}}
+$('applyMaskBtn').onclick=()=>{const v=$('maskLayer').value;if(v===''){restoreImageryMaskBoundary();imageryMaskIndex=null;drawImageryMask();status('Imagery mask cleared');return}const i=Number(v);if(!layers[i]||!layers[i].geojson.features.some(f=>['Polygon','MultiPolygon'].includes(f.geometry?.type))){alert('Choose a layer containing polygon features.');return}restoreImageryMaskBoundary();imageryMaskIndex=i;applyImageryMaskBoundary(i);drawImageryMask();status('Imagery mask applied to '+layers[i].name+'. The boundary fill is transparent so imagery can show inside it. If the interior is still blank, check the basemap connection.')};
+$('clearMaskBtn').onclick=()=>{restoreImageryMaskBoundary();imageryMaskIndex=null;drawImageryMask();status('Imagery mask cleared')};
+map.on('move zoom resize',drawImageryMask);
+map.on('mousemove',e=>{const crs=$('crsSelect').value;let c=[e.latlng.lng,e.latlng.lat];try{c=fromWGS(crs,e.latlng.lng,e.latlng.lat)}catch(err){}
+ $('coords').textContent=crs==='EPSG:4326'?'Lat '+e.latlng.lat.toFixed(6)+'° · Lon '+e.latlng.lng.toFixed(6)+'°':crs+' · E '+c[0].toFixed(2)+' m · N '+c[1].toFixed(2)+' m'});
+$('crsSelect').onchange=()=>{status('Display CRS: '+$('crsSelect').selectedOptions[0].text+' · stored map coordinates remain WGS 84');$('zoomLabel').textContent=$('crsSelect').value+' · map geometry stored in WGS84'};
+map.on('zoomend',()=>{$('zoomLabel').textContent='Zoom '+map.getZoom()+' · '+$('crsSelect').value});
+$('zoomLayers').onclick=$('toolbarFit').onclick=()=>{const arr=layers.filter(x=>x.visible);let b=null;arr.forEach(x=>{try{const lb=x.leaflet.getBounds();if(lb.isValid())b=b?b.extend(lb):L.latLngBounds(lb.getSouthWest(),lb.getNorthEast())}catch(e){}});if(!b&&drawings.getLayers().length)b=drawings.getBounds();if(b&&b.isValid())map.fitBounds(b,{padding:[18,18]})};
+
+/* ---------- Recently opened items ---------- */
+const recentItems=[];
+function recordRecent(name,kind,detail=''){
+ const item={name:String(name||'Untitled'),kind,detail:detail||new Date().toLocaleString(),time:Date.now()};
+ const old=recentItems.findIndex(x=>x.name===item.name&&x.kind===item.kind);if(old>=0)recentItems.splice(old,1);
+ recentItems.unshift(item);if(recentItems.length>20)recentItems.length=20;renderRecent();
+}
+function renderRecent(){const root=$('recentList');if(!root)return;if(!recentItems.length){root.innerHTML='<p class="help">Nothing opened yet. Add a dataset or open a project to see it here.</p>';return}
+ root.innerHTML=recentItems.map((x,i)=>'<button type="button" data-recent-index="'+i+'" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 8px;border:0;border-bottom:1px solid #e5ebf0;background:#fff;cursor:pointer;color:#203344"><span style="font-size:20px;flex:0 0 28px">'+(x.kind==='Project'?'🗂️':'🗺️')+'</span><span style="min-width:0;flex:1"><strong style="display:block;overflow-wrap:anywhere">'+esc(x.name)+'</strong><small style="display:block;color:#63778a;margin-top:2px">'+esc(x.kind)+' · '+esc(x.detail)+'</small></span><span aria-hidden="true">›</span></button>').join('');
+ root.querySelectorAll('[data-recent-index]').forEach(b=>b.addEventListener('click',()=>{const x=recentItems[Number(b.dataset.recentIndex)];if(!x)return;closeRecent();if(x.kind==='Dataset'){const o=layers.find(l=>l.name===x.name);if(o){selectedLayerIndex=layers.indexOf(o);renderLayers();try{map.fitBounds(o.leaflet.getBounds(),{padding:[18,18],maxZoom:17})}catch(e){}status('Recent dataset: '+o.name)}else status('Dataset was opened earlier in this session but is no longer loaded. Re-import it to use it.')}else status('Recently opened project: '+x.name)}));
+}
+function openRecent(){renderRecent();$('recentBackdrop').style.display='block';$('recentBackdrop').setAttribute('aria-hidden','false');$('recentPanel').style.display='block';$('recentBtn')?.classList.add('primary');}
+function closeRecent(){$('recentBackdrop').style.display='none';$('recentBackdrop').setAttribute('aria-hidden','true');$('recentPanel').style.display='none';$('recentBtn')?.classList.remove('primary');}
+$('recentBtn').onclick=openRecent;$('recentClose').onclick=closeRecent;$('recentBackdrop').onclick=closeRecent;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeRecent()});
+
+/* ---------- Import ---------- */
+async function importFile(f){const name=f.name.toLowerCase();status('Importing '+f.name+'…');try{
+ if(name.endsWith('.zip')){if(typeof shp!=='function')throw Error('Shapefile library did not load (check internet)');const g=await shp(await f.arrayBuffer());(Array.isArray(g)?g:[g]).forEach((fc,i,a)=>{const nm=fc.fileName||(a.length>1?f.name+'_'+(i+1):f.name);addLayer(nm,fc,colors[layers.length%colors.length],i===a.length-1);recordRecent(nm,'Dataset','Imported '+new Date().toLocaleString())});return}
+ if(name.endsWith('.kml')||name.endsWith('.gpx')){const xml=new DOMParser().parseFromString(await f.text(),'text/xml');addLayer(f.name,name.endsWith('.kml')?toGeoJSON.kml(xml):toGeoJSON.gpx(xml),colors[layers.length%colors.length]);recordRecent(f.name,'Dataset','Imported '+new Date().toLocaleString());return}
+ if(name.endsWith('.csv')){const parsed=Papa.parse(await f.text(),{header:true,dynamicTyping:true,skipEmptyLines:true});const keys=Object.keys(parsed.data[0]||{}),find=a=>keys.find(k=>a.includes(k.toLowerCase().trim())),x=find(['longitude','lon','long','x','easting']),y=find(['latitude','lat','y','northing']);if(!x||!y)throw Error('CSV needs longitude/latitude or X/Y columns');const src=$('crsSelect').value;const features=parsed.data.filter(r=>Number.isFinite(Number(r[x]))&&Number.isFinite(Number(r[y]))&&r[x]!==null&&r[y]!==null).map(r=>({type:'Feature',properties:r,geometry:{type:'Point',coordinates:toWGS(src,Number(r[x]),Number(r[y]))}}));if(!features.length)throw Error('No valid coordinate rows found');addLayer(f.name,{type:'FeatureCollection',features},colors[layers.length%colors.length]);status('CSV loaded using '+src+' · '+features.length+' points');recordRecent(f.name,'Dataset','Imported '+new Date().toLocaleString());return}
+ const j=JSON.parse(await f.text());if(j&&j.format==='GIS-IDRIS-PROJECT'){openProject(j);return}
+ addLayer(f.name,j,colors[layers.length%colors.length]);recordRecent(f.name,'Dataset','Imported '+new Date().toLocaleString());
+}catch(e){alert('Could not import '+f.name+': '+e.message);status('Import failed')}}
+$('importFiles').onchange=e=>{[...e.target.files].forEach(importFile);e.target.value=''};$('importMore').onclick=()=>$('importFiles').click();
+
+/* ---------- Geoprocessing ---------- */
+const isPoly=f=>f&&f.geometry&&['Polygon','MultiPolygon'].includes(f.geometry.type);
+let skipCount=0,cancelFlag=false,busy=false;
+const tick=()=>new Promise(r=>setTimeout(r));
+function countVerts(fs){let n=0;for(const f of fs){try{turf.coordEach(f,()=>{n++})}catch(e){}if(n>250000)return n}return n}
+async function countVertsSafe(fs,label){let n=0;for(let i=0;i<fs.length;i++){if(cancelFlag)throw Error('Cancelled');try{turf.coordEach(fs[i],()=>{n++})}catch(e){}if(n>250000)return n;if(i%25===0){status(label+' · checking geometry '+(i+1)+'/'+fs.length);await tick()}}return n}
+function unionAll(fs){
+ const polys=fs.filter(isPoly);if(!polys.length)throw Error('This operation needs polygon features');if(polys.length===1)return polys[0];
+ if(typeof polygonClipping!=='undefined'){
+  try{const res=polygonClipping.union(...polys.map(f=>f.geometry.coordinates));
+   if(res&&res.length)return {type:'Feature',properties:{},geometry:res.length===1?{type:'Polygon',coordinates:res[0]}:{type:'MultiPolygon',coordinates:res}}}catch(e){}
+ }
+ /* fallback: balanced pairwise union (much faster than adding one feature at a time) */
+ let arr=polys.slice();
+ while(arr.length>1){const nx=[];for(let i=0;i<arr.length;i+=2){if(i+1<arr.length){try{nx.push(turf.union(arr[i],arr[i+1])||arr[i])}catch(e){skipCount++;nx.push(arr[i])}}else nx.push(arr[i])}arr=nx}
+ return arr[0];
+}
+async function unionAllAsync(fs,label){
+ /* polygonClipping does it in one pass; otherwise do balanced rounds, yielding between rounds */
+ const polys=fs.filter(isPoly);if(!polys.length)throw Error('This operation needs polygon features');
+ if(typeof polygonClipping!=='undefined'||polys.length<40)return unionAll(polys);
+ let arr=polys.slice(),round=0;
+ while(arr.length>1){round++;const nx=[];let t=performance.now();
+  for(let i=0;i<arr.length;i+=2){if(cancelFlag)throw Error('Cancelled');
+   if(i+1<arr.length){try{nx.push(turf.union(arr[i],arr[i+1])||arr[i])}catch(e){skipCount++;nx.push(arr[i])}}else nx.push(arr[i]);
+   if(performance.now()-t>40){status(label+' · merging round '+round+' · '+nx.length+'/'+Math.ceil(arr.length/2)+'…');await tick();t=performance.now()}}
+  arr=nx}
+ return arr[0];
+}
+const bboxHit=(a,b)=>!(a[0]>b[2]||a[2]<b[0]||a[1]>b[3]||a[3]<b[1]);
+function distKm(){const v=Number($('distance').value),u=$('distUnit').value;return u==='m'?v/1000:v}
+/* run fn over arr in time slices so the page stays responsive; fn may return a value, an array, or null */
+async function chunked(arr,fn,label){
+ const out=[];let t=performance.now();
+ for(let i=0;i<arr.length;i++){
+  if(cancelFlag)throw Error('Cancelled');
+  const r=fn(arr[i],i);if(Array.isArray(r)){for(const item of r)if(item!=null)out.push(item)}else if(r!=null)out.push(r);
+  // Yield after each feature so the browser can repaint and process Cancel.
+  if(i%2===0||performance.now()-t>20){status(label+' · '+(i+1)+' / '+arr.length+' features…');await new Promise(resolve=>setTimeout(resolve,0));t=performance.now()}
+ }
+ return out;
+}
+$('vectorTool').onchange=()=>{const op=$('vectorTool').value;$('distanceField').style.display=['buffer','grid','randomPoints','pointDensity'].includes(op)?'flex':'none';$('dissolveField').style.display=op==='dissolve'?'flex':'none';$('toleranceField').style.display=op==='simplify'?'flex':'none';const lab=$('distanceField').querySelector('label');if(lab)lab.textContent=op==='randomPoints'?'Points per polygon (count)':op==='pointDensity'?'Grid cell size':'Distance / spacing';const inp=$('distance');if(op==='randomPoints'){inp.value='100';inp.min='1';inp.step='1'}else{inp.min='.001';inp.step='any'}};
+$('cancelVector').onclick=()=>{cancelFlag=true;status('Cancelling…')};
+$('runVector').onclick=async()=>{
+ if(busy)return;busy=true;cancelFlag=false;
+ const btn=$('runVector'),cbtn=$('cancelVector');btn.disabled=true;btn.textContent='Running…';cbtn.style.display='block';
+ await tick();const t0=performance.now();
+ try{
+  const A=layers[parseInt($('inputA').value,10)],B=layers[parseInt($('inputB').value,10)];if(!A)throw Error('Load and select input layer A');
+  const a=A.geojson.features,b=B?B.geojson.features:null,op=$('vectorTool').value;let out=[];skipCount=0;const label=op.toUpperCase()+'_'+A.name;
+  if(['clip','intersect','union','difference','merge','spatialJoin','nearest','countPoints'].includes(op)&&!B)throw Error('This tool needs input layer B');
+  if(['clip','intersect','difference','spatialJoin','nearest'].includes(op)&&A===B)throw Error('Choose a different layer for B');
+  const heavy=['buffer','clip','intersect','union','difference','dissolve','simplify'].includes(op);
+  // Avoid a full synchronous vertex scan before processing: that scan itself can freeze the tab.
+  const totalFeatures=a.length+(b&&['clip','intersect','union','difference'].includes(op)?b.length:0);
+  if(heavy&&totalFeatures>12000&&!confirm('This operation involves '+totalFeatures.toLocaleString()+' features and may exceed this browser’s memory or processing limits. Continue anyway? For large datasets, select only the study area or simplify the input first.'))throw Error('Cancelled');
+  if(heavy&&totalFeatures>40000)throw Error('Too many features for safe browser processing ('+totalFeatures.toLocaleString()+'). Filter to your study area or simplify/split the data first.');
+  const verts=op==='simplify'?await countVertsSafe(a,'Checking simplify input'):0;
+  if(op==='simplify'&&verts>250000)throw Error('This layer has more than 250,000 vertices. Split it into smaller areas before simplifying to prevent the browser from freezing.');
+  if(op==='buffer'){const d=distKm();if(!(d>0))throw Error('Distance must be positive');out=await chunked(a,f=>{try{const r=turf.buffer(f,d,{units:'kilometers',steps:6});if(r)r.properties={...(f.properties||{})};return r}catch(e){skipCount++;return null}},'Buffer')}
+  else if(op==='merge')out=[...a,...b];
+  else if(op==='clip'||op==='difference'){
+   const pa=a.filter(isPoly);if(!pa.length)throw Error('Input layer A must contain polygons for this tool');
+   const masks=b.filter(isPoly).map(feature=>({feature,bbox:turf.bbox(feature)}));if(!masks.length)throw Error('Input layer B must contain polygons');
+   status('Indexing overlay boundaries…');await tick();
+   out=await chunked(pa,f=>{try{
+    const fb=turf.bbox(f),candidates=masks.filter(m=>bboxHit(fb,m.bbox));
+    if(!candidates.length)return op==='difference'?f:null;
+    // Build a local mask only from polygons whose extents overlap this feature.
+    const mask=candidates.length===1?candidates[0].feature:unionAll(candidates.map(m=>m.feature));
+    const r=op==='clip'?turf.intersect(f,mask):turf.difference(f,mask);if(r)r.properties={...(f.properties||{})};return r
+   }catch(e){skipCount++;return null}},op==='clip'?'Clip (spatially filtered)':'Erase (spatially filtered)')}
+  else if(op==='intersect'){
+   const pa=a.filter(isPoly),pb=b.filter(isPoly);if(!pa.length||!pb.length)throw Error('Intersect needs polygons in both layers');
+   const bb=pb.map(f=>turf.bbox(f));
+   out=await chunked(pa,x=>{const bx=turf.bbox(x),res=[];pb.forEach((y,j)=>{if(!bboxHit(bx,bb[j]))return;try{const z=turf.intersect(x,y);if(z){z.properties={...(x.properties||{}),...(y.properties||{})};res.push(z)}}catch(e){skipCount++}});return res},'Intersect')}
+  else if(op==='union'){status('Union…');await tick();const u=await unionAllAsync([...a,...b],'Union');u.properties={};out=[u]}
+  else if(op==='spatialJoin'){
+   if(!a.some(f=>f.geometry?.type==='Point'))throw Error('Spatial join needs a point layer as A and polygon layer as B');
+   const pb=b.filter(isPoly),bb=pb.map(f=>turf.bbox(f));
+   out=await chunked(a,f=>{const p={...(f.properties||{})};let first=null,count=0;
+    if(f.geometry?.type==='Point'){const [x,y]=f.geometry.coordinates;pb.forEach((g,j)=>{const k=bb[j];if(x<k[0]||x>k[2]||y<k[1]||y>k[3])return;try{if(turf.booleanPointInPolygon(f,g)){count++;if(!first)first=g}}catch(e){}})}
+    p.join_count=count;if(first)Object.entries(first.properties||{}).forEach(([k,v])=>{if(!(k in p))p['join_'+k]=v});return {...f,properties:p}},'Spatial join')}
+  else if(op==='nearest'){const pts=b.map(f=>f.geometry?.type==='Point'?f:turf.centroid(f));if(!pts.length)throw Error('Layer B has no features');const fc=turf.featureCollection(pts);
+   out=await chunked(a,f=>{const p=f.geometry.type==='Point'?f:turf.centroid(f),r=turf.nearestPoint(p,fc);return {...f,properties:{...(f.properties||{}),near_id:(r.properties.featureIndex??0)+1,near_dist_m:Math.round((r.properties.distanceToPoint??0)*1000*100)/100}}},'Near')}
+  else if(op==='centroid')out=a.map(f=>{const g=turf.centroid(f);g.properties={...(f.properties||{})};return g});
+  else if(op==='hull'){const g=turf.convex(turf.featureCollection(a));if(g)out=[g]}
+  else if(op==='bbox')out=[turf.bboxPolygon(turf.bbox(turf.featureCollection(a)))];
+  else if(op==='simplify'){const tol=Number($('tolerance').value);if(!(tol>0))throw Error('Tolerance must be positive');const hq=verts<100000;out=await chunked(a,f=>turf.simplify(f,{tolerance:tol/111320,highQuality:hq,mutate:false}),'Simplify')}
+  else if(op==='boundary')out=a.filter(isPoly).map(f=>{const l=turf.polygonToLine(f);if(l)l.properties={...(f.properties||{})};return l}).filter(Boolean);
+  else if(op==='vertices'){if(countVerts(a)>200000)throw Error('Too many vertices (over 200,000). Simplify the layer first.');out=a.flatMap((f,i)=>{const p=[];turf.coordEach(f,c=>p.push(turf.point(c,{source_fid:i+1})));return p})}
+  else if(op==='grid'){const cell=distKm();if(!(cell>0))throw Error('Spacing must be positive');const bb=turf.bbox(turf.featureCollection(a)),mid=(bb[1]+bb[3])/2,w=turf.distance([bb[0],mid],[bb[2],mid],{units:'kilometers'}),h=turf.distance([bb[0],bb[1]],[bb[0],bb[3]],{units:'kilometers'});if((w/cell+1)*(h/cell+1)>50000)throw Error('Grid would exceed 50,000 points. Increase spacing.');out=turf.pointGrid(bb,cell,{units:'kilometers'}).features}
+  else if(op==='dissolve'){const field=$('dissolveBy').value.trim();
+   if(!field){status('Dissolve…');await tick();const u=await unionAllAsync(a,'Dissolve');u.properties={};out=[u]}
+   else{const groups={};a.filter(isPoly).forEach(f=>{const k=String(f.properties?.[field]??'(null)');(groups[k]||(groups[k]=[])).push(f)});
+    out=await chunked(Object.entries(groups),([k,fs])=>{const u=unionAll(fs);u.properties={[field]:k};return u},'Dissolve')}}
+  else if(op==='randomPoints'){
+    const n=Math.max(1,Math.min(10000,Math.floor(Number($('distance').value)||100))),polys=a.filter(isPoly);
+    if(!polys.length)throw Error('Input layer A must contain polygons.');
+    if(n*polys.length>50000)throw Error('Requested point generation is too large. Use fewer points or fewer polygons.');
+    for(let pi=0;pi<polys.length;pi++){const poly=polys[pi],bb=turf.bbox(poly);let made=0,tries=0,limit=n*100+1000;
+     while(made<n&&tries<limit){tries++;const pt=turf.randomPoint(1,{bbox:bb}).features[0];if(turf.booleanPointInPolygon(pt,poly)){pt.properties={generated_id:out.length+1,source_polygon:pi+1};out.push(pt);made++}}
+     if(made<n)status('Generated '+made+' of '+n+' points for polygon '+(pi+1)+'; polygon may be narrow or complex.');
+    }
+   }
+  else if(op==='countPoints'){
+    const polys=a.filter(isPoly),pts=b.filter(f=>f.geometry?.type==='Point');if(!polys.length||!pts.length)throw Error('Choose polygons for layer A and point features for layer B.');
+    out=await chunked(polys,p=>{let n=0;pts.forEach(pt=>{try{if(turf.booleanPointInPolygon(pt,p))n++}catch(e){}});return {...p,properties:{...(p.properties||{}),point_count:n}}},'Count points in polygons')
+   }
+  else if(op==='meanCenter'||op==='standardDistance'||op==='nearestNeighbor'){
+    const pts=a.filter(f=>f.geometry?.type==='Point');if(pts.length<2)throw Error('This analysis requires at least two point features in input layer A.');
+    const coords=pts.map(f=>f.geometry.coordinates),mx=coords.reduce((v,c)=>v+c[0],0)/coords.length,my=coords.reduce((v,c)=>v+c[1],0)/coords.length;
+    if(op==='meanCenter'){out=[turf.point([mx,my],{analysis:'Mean center',point_count:pts.length})]}
+    else if(op==='standardDistance'){const mean=turf.point([mx,my]);const d=Math.sqrt(coords.reduce((sum,c)=>sum+Math.pow(turf.distance(mean,c,{units:'kilometers'}),2),0)/coords.length);const circle=turf.circle([mx,my],d,{units:'kilometers',steps:96});circle.properties={analysis:'Standard distance circle (1 SD)',point_count:pts.length,mean_lon:mx,mean_lat:my,standard_distance_km:d};out=[circle,turf.point([mx,my],{analysis:'Mean center',standard_distance_km:d})]}
+    else {let sum=0;coords.forEach((c,i)=>{let best=Infinity;coords.forEach((d,j)=>{if(i!==j)best=Math.min(best,turf.distance(c,d,{units:'meters'}))});sum+=best});const observed=sum/coords.length;const bb=turf.bbox(turf.featureCollection(pts));const area=Math.max(1,turf.area(turf.bboxPolygon(bb)));const expected=0.5/Math.sqrt(coords.length/(area/1e6));const index=observed/expected;out=[turf.point([mx,my],{analysis:'Average nearest-neighbour',point_count:coords.length,observed_mean_nearest_m:observed,expected_mean_nearest_m:expected,nearest_neighbour_index:index,pattern:index<0.9?'Clustered':index>1.1?'Dispersed':'Approximately random',note:'Area is approximated from the points bounding box; interpret cautiously'})]}
+   }
+  else if(op==='pointDensity'){
+    const pts=a.filter(f=>f.geometry?.type==='Point');if(!pts.length)throw Error('Input layer A must contain points.');
+    const cell=distKm();if(!(cell>0))throw Error('Grid cell spacing must be positive.');
+    const bb=turf.bbox(turf.featureCollection(pts)),grid=turf.pointGrid(bb,cell,{units:'kilometers'}).features;
+    if(grid.length>20000)throw Error('Density grid exceeds 20,000 cells; increase spacing.');
+    out=grid.map((g,i)=>{let count=0;pts.forEach(p=>{if(turf.distance(g,p,{units:'kilometers'})<=cell/2)count++});g.properties={cell_id:i+1,point_count:count,points_per_km2:count/(Math.PI*Math.pow(cell/2,2))};return g})
+   }
+  else if(op==='randomPoints'){
+    const n=Math.max(1,Math.min(10000,Math.floor(Number($('distance').value)||100))),polys=a.filter(isPoly);
+    if(!polys.length)throw Error('Input layer A must contain polygons.');
+    if(n*polys.length>50000)throw Error('Requested point generation is too large. Use fewer points or fewer polygons.');
+    for(let pi=0;pi<polys.length;pi++){const poly=polys[pi],bb=turf.bbox(poly);let made=0,tries=0,limit=n*100+1000;
+     while(made<n&&tries<limit){tries++;const pt=turf.randomPoint(1,{bbox:bb}).features[0];if(turf.booleanPointInPolygon(pt,poly)){pt.properties={generated_id:out.length+1,source_polygon:pi+1};out.push(pt);made++}}
+     if(made<n)status('Generated '+made+' of '+n+' points for polygon '+(pi+1)+'; polygon may be narrow or complex.');
+    }
+   }
+  else if(op==='countPoints'){
+    const polys=a.filter(isPoly),pts=b.filter(f=>f.geometry?.type==='Point');if(!polys.length||!pts.length)throw Error('Choose polygons for layer A and point features for layer B.');
+    out=await chunked(polys,p=>{let n=0;pts.forEach(pt=>{try{if(turf.booleanPointInPolygon(pt,p))n++}catch(e){}});return {...p,properties:{...(p.properties||{}),point_count:n}}},'Count points in polygons')
+   }
+  else if(op==='meanCenter'||op==='standardDistance'||op==='nearestNeighbor'){
+    const pts=a.filter(f=>f.geometry?.type==='Point');if(pts.length<2)throw Error('This analysis requires at least two point features in input layer A.');
+    const coords=pts.map(f=>f.geometry.coordinates),mx=coords.reduce((v,c)=>v+c[0],0)/coords.length,my=coords.reduce((v,c)=>v+c[1],0)/coords.length;
+    if(op==='meanCenter'){out=[turf.point([mx,my],{analysis:'Mean center',point_count:pts.length})]}
+    else if(op==='standardDistance'){const mean=turf.point([mx,my]);const d=Math.sqrt(coords.reduce((sum,c)=>sum+Math.pow(turf.distance(mean,c,{units:'kilometers'}),2),0)/coords.length);const circle=turf.circle([mx,my],d,{units:'kilometers',steps:96});circle.properties={analysis:'Standard distance circle (1 SD)',point_count:pts.length,mean_lon:mx,mean_lat:my,standard_distance_km:d};out=[circle,turf.point([mx,my],{analysis:'Mean center',standard_distance_km:d})]}
+    else {let sum=0;coords.forEach((c,i)=>{let best=Infinity;coords.forEach((d,j)=>{if(i!==j)best=Math.min(best,turf.distance(c,d,{units:'meters'}))});sum+=best});const observed=sum/coords.length;const bb=turf.bbox(turf.featureCollection(pts));const area=Math.max(1,turf.area(turf.bboxPolygon(bb)));const expected=0.5/Math.sqrt(coords.length/(area/1e6));const index=observed/expected;out=[turf.point([mx,my],{analysis:'Average nearest-neighbour',point_count:coords.length,observed_mean_nearest_m:observed,expected_mean_nearest_m:expected,nearest_neighbour_index:index,pattern:index<0.9?'Clustered':index>1.1?'Dispersed':'Approximately random',note:'Area is approximated from the points bounding box; interpret cautiously'})]}
+   }
+  else if(op==='pointDensity'){
+    const pts=a.filter(f=>f.geometry?.type==='Point');if(!pts.length)throw Error('Input layer A must contain points.');
+    const cell=distKm();if(!(cell>0))throw Error('Grid cell spacing must be positive.');
+    const bb=turf.bbox(turf.featureCollection(pts)),grid=turf.pointGrid(bb,cell,{units:'kilometers'}).features;
+    if(grid.length>20000)throw Error('Density grid exceeds 20,000 cells; increase spacing.');
+    out=grid.map((g,i)=>{let count=0;pts.forEach(p=>{if(turf.distance(g,p,{units:'kilometers'})<=cell/2)count++});g.properties={cell_id:i+1,point_count:count,points_per_km2:count/(Math.PI*Math.pow(cell/2,2))};return g})
+   }
+  else if(op==='area')out=a.filter(isPoly).map(f=>{const m=turf.area(f);return {...f,properties:{...(f.properties||{}),area_m2:m,area_ha:m/10000,area_km2:m/1e6}}});
+  else if(op==='length')out=a.filter(f=>['LineString','MultiLineString'].includes(f.geometry?.type)).map(f=>{const k=turf.length(f,{units:'kilometers'});return {...f,properties:{...(f.properties||{}),length_km:k,length_m:k*1000}}});
+  if(!out.length)throw Error('No output features. Check input geometry types, overlap and selected layers.');
+  addLayer(label,{type:'FeatureCollection',features:out},'#ad5acb');
+  status('Completed '+op+' · '+out.length+' features · '+((performance.now()-t0)/1000).toFixed(1)+' s'+(skipCount?' · '+skipCount+' geometries skipped (invalid/self-intersecting)':''));
+ }catch(e){
+  if(e.message==='Cancelled')status('Geoprocessing cancelled');
+  else{alert('Geoprocessing failed: '+e.message);status('Geoprocessing failed')}
+ }finally{busy=false;btn.disabled=false;btn.textContent='Run geoprocessing';cbtn.style.display='none'}
+};
+
+/* ---------- Attribute table ---------- */
+function renderAttributes(){
+ const pane=$('attributePane');
+ if(!layers.length){pane.innerHTML='<p class="help" style="padding:8px">Load a vector layer first.</p>';return}
+ const o=layers[Math.max(0,Math.min(selectedLayerIndex,layers.length-1))],features=o.geojson.features,keys=[...new Set(features.flatMap(f=>Object.keys(f.properties||{})))].slice(0,80);
+ pane.innerHTML='<div style="padding:7px;background:#eef3f7;position:sticky;left:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><span><b>Attribute table: '+esc(o.name)+'</b> · '+features.length+' features'+(features.length>3000?' (first 3000 shown)':'')+' · click a cell to edit; Enter or click away to save. Click a row to zoom.</span><button type="button" id="attrAddFieldBtn" style="padding:6px 10px;background:#176b45;color:white;border:0;border-radius:4px;cursor:pointer">＋ Add Field</button></div><table><thead><tr><th>#</th><th>Geometry</th>'+keys.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+features.slice(0,3000).map((f,i)=>'<tr data-feature="'+i+'"><td>'+(i+1)+'</td><td>'+esc(f.geometry?.type)+'</td>'+keys.map(k=>'<td contenteditable="true" data-key="'+esc(k)+'">'+esc(f.properties?.[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ pane.querySelector('#attrAddFieldBtn').onclick=()=>{modal('Add field to attribute table','<p>This adds a new attribute column to every feature in <b>'+esc(o.name)+'</b>.</p><div class="field"><label>Field name</label><input id="newAttrFieldName" placeholder="e.g. Population" maxlength="64" required></div><div class="field"><label>Field type</label><select id="newAttrFieldType"><option value="text">Text</option><option value="number">Decimal number</option><option value="integer">Whole number</option><option value="boolean">Yes / No</option></select></div><div class="field"><label>Initial value for all features (optional)</label><input id="newAttrFieldDefault" placeholder="Leave blank for empty values"></div>',()=>{const name=$('newAttrFieldName').value.trim(),type=$('newAttrFieldType').value,raw=$('newAttrFieldDefault').value;if(!name)throw new Error('Enter a field name.');if(name==='__proto__'||name==='constructor'||name==='prototype')throw new Error('That field name is not allowed.');if(features.some(f=>Object.prototype.hasOwnProperty.call(f.properties||{},name)))throw new Error('A field with that name already exists. Choose another name.');let value=null;if(raw!==''){if(type==='number'){value=Number(raw);if(!Number.isFinite(value))throw new Error('Enter a valid decimal number.')}else if(type==='integer'){value=Number(raw);if(!Number.isInteger(value))throw new Error('Enter a valid whole number.')}else if(type==='boolean'){if(!/^(true|false|yes|no|1|0)$/i.test(raw))throw new Error('Use true/false, yes/no, or 1/0.');value=/^(true|yes|1)$/i.test(raw)}else value=raw;}features.forEach(f=>{if(!f.properties||typeof f.properties!=='object')f.properties={};f.properties[name]=value});renderAttributes();status('Added field '+name+' to '+features.length+' features');});};
+ pane.querySelectorAll('td[contenteditable="true"]').forEach(td=>{
+  td.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();td.blur()}});
+  td.addEventListener('blur',()=>{const fi=Number(td.closest('tr').dataset.feature),key=td.dataset.key,val=td.textContent,f=o.geojson.features[fi];if(!f.properties)f.properties={};const old=f.properties[key];if(String(old??'')===val)return;f.properties[key]=(typeof old==='number'&&val.trim()!==''&&!isNaN(Number(val)))?Number(val):val;status('Saved attribute · '+key+' · feature '+(fi+1))})});
+ pane.querySelectorAll('tbody tr').forEach(tr=>tr.addEventListener('click',()=>{
+  const f=o.geojson.features[Number(tr.dataset.feature)];
+  try{if(highlight)map.removeLayer(highlight);highlight=L.geoJSON(f,{style:{color:'#ffd400',weight:5,fillOpacity:.25},pointToLayer:(ft,ll)=>L.circleMarker(ll,{radius:10,color:'#ffd400',weight:3,fillOpacity:.2})}).addTo(map);const b=highlight.getBounds();if(b.isValid())map.fitBounds(b,{maxZoom:17,padding:[30,30]})}catch(e){}
+  pane.querySelectorAll('tbody tr').forEach(r=>r.style.background='');tr.style.background='#fff2cc'}));
+}
+function refreshAttributes(){if($('attributePane').style.display==='block')renderAttributes()}
+function toggleAttributes(){const pane=$('attributePane');if(pane.style.display==='block'){pane.style.display='none';if(highlight){map.removeLayer(highlight);highlight=null}}else{pane.style.display='block';renderAttributes()}setTimeout(()=>{map.invalidateSize();fitLayoutMap()},60)}
+$('toolbarTable').onclick=toggleAttributes;
+/* ---------- Modal + field calculator ---------- */
+function modal(title,body,onApply){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modalApply').textContent='Apply';$('modalBack').style.display='flex';$('modalApply').onclick=()=>{try{onApply?.();$('modalBack').style.display='none'}catch(e){alert(e.message)}}}
+$('modalClose').onclick=()=>$('modalBack').style.display='none';
+$('fieldCalcBtn').onclick=()=>{if(!layers.length)return alert('Load a layer first');
+ modal('Field calculator','<p>Choose the target layer and the field to add or update. Expressions: <code>area_ha</code>, <code>area_m2</code>, <code>length_m</code>, <code>length_km</code>, <code>upper:FIELD</code>, <code>lower:FIELD</code>, <code>copy:FIELD</code>, or a literal value (numbers are stored as numbers).</p><div class="field"><label>Target layer</label><select id="calcLayer">'+layers.map((x,i)=>'<option value="'+i+'" '+(i===selectedLayerIndex?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div><div class="field"><label>Output field name</label><input id="calcName" value="new_field"></div><div class="field"><label>Expression</label><input id="calcExpr" placeholder="e.g. area_ha or upper:STATE"></div>',()=>{
+  const o=layers[+$('calcLayer').value],key=$('calcName').value.trim(),expr=$('calcExpr').value.trim();if(!key||!expr)throw Error('Field and expression are required');
+  o.geojson.features.forEach(f=>{let v=expr;const t=f.geometry?.type,P=f.properties||{};
+   if(expr==='area_ha')v=isPoly(f)?turf.area(f)/10000:null;
+   else if(expr==='area_m2')v=isPoly(f)?turf.area(f):null;
+   else if(expr==='length_km')v=['LineString','MultiLineString'].includes(t)?turf.length(f,{units:'kilometers'}):null;
+   else if(expr==='length_m')v=['LineString','MultiLineString'].includes(t)?turf.length(f,{units:'kilometers'})*1000:null;
+   else if(expr.startsWith('upper:'))v=String(P[expr.slice(6)]??'').toUpperCase();
+   else if(expr.startsWith('lower:'))v=String(P[expr.slice(6)]??'').toLowerCase();
+   else if(expr.startsWith('copy:'))v=P[expr.slice(5)]??null;
+   else if(expr!==''&&!isNaN(Number(expr)))v=Number(expr);
+   f.properties={...P,[key]:v}});
+  selectedLayerIndex=layers.indexOf(o);rebuildLayer(o);status('Field calculated: '+key)})};
+
+/* ---------- Export ---------- */
+$('exportGeoBtn').onclick=$('exportBtn').onclick=()=>download('GIS_Idris_export.geojson',JSON.stringify(visibleFC(),null,2));
+$('exportKmlBtn').onclick=$('exportKml').onclick=()=>{const fs=visibleFC().features;
+ const coord=c=>c.map(p=>p[0]+','+p[1]).join(' ');
+ const ring=(r,tag)=>'<'+tag+'><LinearRing><coordinates>'+coord(r)+'</coordinates></LinearRing></'+tag+'>';
+ function geom(g){if(!g)return '';if(g.type==='Point')return '<Point><coordinates>'+g.coordinates[0]+','+g.coordinates[1]+'</coordinates></Point>';if(g.type==='LineString')return '<LineString><coordinates>'+coord(g.coordinates)+'</coordinates></LineString>';if(g.type==='Polygon')return '<Polygon>'+ring(g.coordinates[0],'outerBoundaryIs')+g.coordinates.slice(1).map(r=>ring(r,'innerBoundaryIs')).join('')+'</Polygon>';if(g.type==='MultiPoint')return g.coordinates.map(c=>geom({type:'Point',coordinates:c})).join('');if(g.type==='MultiLineString')return g.coordinates.map(c=>geom({type:'LineString',coordinates:c})).join('');if(g.type==='MultiPolygon')return g.coordinates.map(c=>geom({type:'Polygon',coordinates:c})).join('');return ''}
+ const nm=p=>p?.name??p?.Name??p?.NAME??'Feature';
+ download('GIS_Idris.kml','<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+fs.map(f=>'<Placemark><name>'+esc(nm(f.properties))+'</name><ExtendedData>'+Object.entries(f.properties||{}).map(([k,v])=>'<Data name="'+esc(k)+'"><value>'+esc(v)+'</value></Data>').join('')+'</ExtendedData>'+geom(f.geometry)+'</Placemark>').join('')+'</Document></kml>','application/vnd.google-earth.kml+xml')};
+$('exportCsvBtn').onclick=$('exportCsv').onclick=()=>{const fs=visibleFC().features,crs=$('crsSelect').value,keys=[...new Set(fs.flatMap(f=>Object.keys(f.properties||{})))];
+ const rows=[['geometry_type','lon','lat','x_'+crs.replace(':','_'),'y_'+crs.replace(':','_'),...keys],...fs.map(f=>{let lon='',lat='',x='',y='';if(f.geometry?.type==='Point'){[lon,lat]=f.geometry.coordinates;try{[x,y]=fromWGS(crs,lon,lat);x=x.toFixed(3);y=y.toFixed(3)}catch(e){}}return [f.geometry?.type,lon,lat,x,y,...keys.map(k=>f.properties?.[k]??'')]})];
+ download('GIS_Idris_attributes.csv',rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n'),'text/csv')};
+
+/* ---------- Projects (single unified format, .gisidris) ---------- */
+function buildProject(){return {format:'GIS-IDRIS-PROJECT',app:'GIS Idris',version:4,savedAt:new Date().toISOString(),
+ map:{center:map.getCenter().toArray(),zoom:map.getZoom(),crs:$('crsSelect').value,basemap:$('basemap').value,view:currentView},
+ layers:layers.map(l=>({name:l.name,color:l.color,visible:l.visible,style:l.style||null,geojson:l.geojson})),
+ drawings:{type:'FeatureCollection',features:drawingsFeatures()},
+ layout:{title:layoutTitle,legendVisible,northVisible,scaleVisible,pageSize:$('pageSize').value,pageOrientation:$('pageOrientation').value}}}
+function saveProjectFile(){try{download('GIS_Idris_Project.gisidris',JSON.stringify(buildProject()));status('Project saved with '+layers.length+' layers')}catch(e){alert('Could not save project: '+e.message)}}
+function openProject(p){
+ let list;if(Array.isArray(p.layers))list=p.layers;else if(p.type)list=[{name:'Imported layer',geojson:p}];else throw Error('This is not a GIS Idris project file');
+ layers.forEach(o=>map.removeLayer(o.leaflet));layers=[];drawings.clearLayers();selectedLayerIndex=0;
+ list.forEach((l,i)=>{if(!l||!l.geojson)return;(()=>{const z=addLayer(String(l.name||'Layer '+(i+1)),l.geojson,/^#[0-9a-f]{6}$/i.test(l.color||'')?l.color:colors[i%colors.length],false,l.visible!==false);z.style=l.style||null;if(z.style)rebuildLayer(z);return z})()});
+ const dr=p.drawings;if(dr&&dr.features&&dr.features.length)L.geoJSON(dr).eachLayer(l=>{drawings.addLayer(l)});
+ const m=p.map||{};const c=m.center||p.center,cl=Array.isArray(c)?c:(c&&Number.isFinite(c.lat)?[c.lat,c.lng]:null),crs=m.crs||p.displayCRS;
+ if(crs&&$('crsSelect').querySelector('option[value="'+crs+'"]'))$('crsSelect').value=crs;
+ if(m.basemap)setBasemap(m.basemap);
+ if(cl&&cl.every(Number.isFinite))map.setView(cl,m.zoom||p.zoom||6);else $('toolbarFit').click();
+ if(p.layout){layoutTitle=String(p.layout.title||'GIS Idris Map');legendVisible=p.layout.legendVisible!==false;northVisible=p.layout.northVisible!==false;scaleVisible=p.layout.scaleVisible!==false;if(p.layout.pageSize)$('pageSize').value=p.layout.pageSize;if(p.layout.pageOrientation)$('pageOrientation').value=p.layout.pageOrientation}
+ renderLayers();setViewMode(m.view==='layout'?'layout':'data');status('Project opened: '+layers.length+' layers');
+}
+function openProjectFile(file){const r=new FileReader();r.onload=()=>{try{openProject(JSON.parse(r.result));recordRecent(file.name,'Project','Opened '+new Date().toLocaleString())}catch(e){alert('Could not open project: '+e.message)}};r.readAsText(file)}
+$('toolbarSave').onclick=$('projectSave').onclick=saveProjectFile;
+$('toolbarOpen').onclick=$('projectOpen').onclick=()=>$('projectFileInput').click();
+$('projectFileInput').onchange=e=>{const f=e.target.files?.[0];if(f)openProjectFile(f);e.target.value=''};
+
+/* ---------- Nigeria boundaries: source-first selector ---------- */
+function loadNigeria(){
+ modal('Nigeria Data — Select source', `
+  <p>Select the boundary data source first, then choose the administrative level. Ward availability varies by source and state.</p>
+  <div class="field"><label>Data source</label><select id="ngSource">
+   <option value="osm">OpenStreetMap — automatic download (Overpass)</option>
+   <option value="geoboundaries">geoBoundaries — standard administrative boundaries</option>
+   <option value="grid3">GRID3 — operational ward boundaries (where available)</option>
+   <option value="local">Manual: pick a shapefile ZIP / GeoJSON from my folder</option>
+  </select></div>
+  <div class="field"><label>State name (needed for LGA / Ward with OpenStreetMap, e.g. Kano)</label><input id="ngState" placeholder="e.g. Kano"></div>
+  <div class="field"><label>Boundary level</label><select id="ngLevel"><option value="1">State</option><option value="2">LGA</option><option value="3">Ward / ADM3</option></select></div>
+  <p class="help">GRID3 Ward v3.0 includes Kano and Katsina and other states, but these are operational boundaries and are not fully government-validated. OSM itself does not guarantee ward polygons for every state.</p>`,()=>{
+   const source=$('ngSource').value,level=$('ngLevel').value,state=($('ngState').value||'').trim();
+   if(source==='local'){$('importFiles').click();return}
+   loadNigeriaFromSource(source,level,state);
+ });
+}
+
+/* Assemble an OSM boundary relation (outer/inner way members with geometry) into a GeoJSON (Multi)Polygon */
+function osmRelationToGeometry(members){
+ const key=c=>c[0].toFixed(7)+','+c[1].toFixed(7);
+ const build=role=>{
+  const segs=members.filter(m=>m.type==='way'&&m.role===role&&Array.isArray(m.geometry)&&m.geometry.length>1).map(m=>m.geometry.map(p=>[p.lon,p.lat]));
+  const rings=[];
+  while(segs.length){
+   let ring=segs.shift(),guard=0;
+   while(key(ring[0])!==key(ring[ring.length-1])&&guard++<100000){
+    const end=key(ring[ring.length-1]);let found=-1,rev=false;
+    for(let i=0;i<segs.length;i++){if(key(segs[i][0])===end){found=i;break}if(key(segs[i][segs[i].length-1])===end){found=i;rev=true;break}}
+    if(found<0)break;
+    let nx=segs.splice(found,1)[0];if(rev)nx=nx.slice().reverse();ring=ring.concat(nx.slice(1));
+   }
+   if(ring.length>=4&&key(ring[0])===key(ring[ring.length-1]))rings.push(ring);
+  }
+  return rings;
+ };
+ const outers=build('outer').concat(build('')),inners=build('inner');
+ if(!outers.length)return null;
+ const polys=outers.map(o=>[o]);
+ inners.forEach(inn=>{for(const pg of polys){try{if(turf.booleanPointInPolygon(turf.point(inn[0]),turf.polygon([pg[0]]))){pg.push(inn);break}}catch(e){}}});
+ return polys.length===1?{type:'Polygon',coordinates:polys[0]}:{type:'MultiPolygon',coordinates:polys};
+}
+async function loadNigeriaFromSource(source,level,state){
+ const label={1:'States',2:'LGAs',3:'Ward / ADM3 boundaries'};
+ status('Loading Nigeria '+label[level]+' from '+({grid3:'GRID3',osm:'OpenStreetMap'}[source]||'geoBoundaries')+'…');
+ const getJson=async(url,ms=45000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}};
+ try{
+  let geo,sourceLabel;
+  if(source==='osm'){
+   if(level!=='1'&&!state)throw Error('Enter a state name (for example Kano) to load LGAs or wards from OpenStreetMap. Loading all of Nigeria at once is too large for the browser.');
+   const lvl={1:4,2:6,3:8}[level];
+   const sn=state.replace(/[^A-Za-z \-']/g,'').replace(/\s+state$/i,'').trim();
+   const q='[out:json][timeout:120];'+(level==='1'?'area["ISO3166-1"="NG"]["admin_level"="2"]->.a;':'area["boundary"="administrative"]["admin_level"="4"]["name"~"^'+sn+'( State)?$",i]->.a;')+'rel(area.a)["boundary"="administrative"]["admin_level"="'+lvl+'"];out geom;';
+   let data,lastErr;
+   for(const ep of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.nchc.org.tw/api/interpreter']){
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),70000);try{status('Contacting '+ep.split('/')[2]+'…');const r=await fetch(ep,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q)});if(!r.ok)throw Error('HTTP '+r.status);data=await r.json();break}catch(e){lastErr=e}finally{clearTimeout(tm)}
+   }
+   if(!data){
+    const fb=level==='3'?'grid3':'geoboundaries',fbName=fb==='grid3'?'GRID3':'geoBoundaries';
+    alert('OpenStreetMap (Overpass) could not be reached from this network ('+(lastErr?.name==='AbortError'?'timed out':lastErr?.message||'unknown')+'). A VPN, firewall or ad-blocker can cause this.\n\nLoading '+label[level]+' from '+fbName+' instead.');
+    await loadNigeriaFromSource(fb,level,state);return;
+   }
+   const feats=[];
+   for(const el of data.elements||[]){
+    if(el.type!=='relation'||!el.members)continue;
+    const g=osmRelationToGeometry(el.members);if(!g)continue;
+    feats.push({type:'Feature',properties:{...(el.tags||{}),osm_id:el.id,source:'OpenStreetMap'},geometry:g});
+   }
+   if(!feats.length)throw Error('OpenStreetMap returned no admin_level '+lvl+' boundaries'+(state?' for "'+state+'"':'')+'. Check the state spelling, or try another source.');
+   geo={type:'FeatureCollection',features:feats};sourceLabel='OpenStreetMap';
+  }else if(source==='grid3'){
+   if(level!=='3')throw Error('GRID3 source currently provides ward-level data here. Choose Ward / ADM3, or select geoBoundaries for states and LGAs.');
+   const base='https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/NGA_Ward_Boundaries/FeatureServer/0/query';
+   const fetchAll=async where=>{const out=[];let offset=0,more=true;
+    while(more){const url=base+'?where='+where+'&outFields=*&returnGeometry=true&outSR=4326&f=geojson&resultRecordCount=2000&resultOffset='+offset;const page=await getJson(url,60000);if(!page.features?.length){if(offset===0)throw Error('GRID3 service returned no features');break}out.push(...page.features);offset+=page.features.length;more=page.features.length===2000;status('Downloading GRID3 wards… '+out.length+' features');if(offset>20000)throw Error('Unexpectedly large response; stopped for safety')}
+    return out};
+   const st=(state||'').toUpperCase().replace(/[^A-Z ]/g,'').replace(/\s+STATE$/,'').trim();
+   let features=null;
+   if(st){try{features=await fetchAll(encodeURIComponent("UPPER(statename) LIKE '%"+st+"%'"))}catch(e){features=null}}
+   if(!features||!features.length){
+    features=await fetchAll('1%3D1');
+    if(st){const m=features.filter(f=>Object.entries(f.properties||{}).some(([k,v])=>/state/i.test(k)&&String(v||'').toUpperCase().includes(st)));if(!m.length)throw Error('No GRID3 wards found for state "'+state+'". Check the spelling.');features=m}
+   }
+   geo={type:'FeatureCollection',features};sourceLabel='GRID3 operational wards'+(st?' · '+state:'');
+  }else{
+   const candidates=[];
+   if(level==='1')candidates.push({url:'https://raw.githubusercontent.com/qedsoftware/geojson_data/main/nigeria-states.geojson',source:'public GeoJSON'},{url:'https://raw.githubusercontent.com/qedsoftware/geojson_data/master/nigeria-states.geojson',source:'public GeoJSON'});
+   if(level==='2')candidates.push({url:'https://raw.githubusercontent.com/qedsoftware/geojson_data/main/nigeria-lga.geojson',source:'public GeoJSON'},{url:'https://raw.githubusercontent.com/qedsoftware/geojson_data/master/nigeria-lga.geojson',source:'public GeoJSON'});
+   candidates.unshift({catalogue:'https://www.geoboundaries.org/api/current/gbOpen/NGA/ADM'+level+'/',source:'geoBoundaries'});
+   const errors=[];
+   for(const cand of candidates){try{if(cand.catalogue){const meta=await getJson(cand.catalogue,25000),url=meta.gjDownloadURLSimplified||meta.gjDownloadURL;if(!url)throw Error('no GeoJSON download URL');geo=await getJson(url,60000)}else geo=await getJson(cand.url,45000);if(geo.type==='Feature')geo={type:'FeatureCollection',features:[geo]};if(!geo.features?.length)throw Error('empty response');sourceLabel=cand.source;break}catch(e){errors.push(cand.source+': '+e.message)}}
+   if(!geo?.features?.length)throw Error(errors.join(' | ')||'No data returned');
+  }
+  if(!geo.features?.length)throw Error('The source returned no features');
+  addLayer('Nigeria — '+label[level]+' ('+sourceLabel+')',geo,colors[layers.length%colors.length]);
+  status('Loaded '+label[level]+' from '+sourceLabel+': '+geo.features.length+' features');
+ }catch(e){status('Nigeria boundary download failed');alert('Could not load '+label[level]+' from '+({grid3:'GRID3',osm:'OpenStreetMap'}[source]||'geoBoundaries')+'.\n\n'+e.message+'\n\nYou can also choose the Manual option to import a downloaded shapefile ZIP or GeoJSON.');}
+}
+$('nigeriaBtn').onclick=loadNigeria;
+
+/* ---------- Layout view ---------- */
+const PAGES={A4:[210,297],A3:[297,420],A0:[841,1189]};
+function refreshLayoutOverlays(){
+ const lay=currentView==='layout';
+ insetMaps.forEach(rec=>{rec.box.style.display=lay?'flex':'none';if(lay)setTimeout(()=>rec.mini.invalidateSize(),20)});
+ $('layoutTitleOverlay').textContent=layoutTitle;$('layoutTitleOverlay').style.display=lay?'block':'none';
+ const lg=$('layoutLegendOverlay');lg.innerHTML='<b>Legend</b><div style="margin-top:5px">'+layers.filter(o=>o.visible).map(o=>'<div style="margin:3px 0"><span style="display:inline-block;width:12px;height:10px;background:'+o.color+';border:1px solid #555;margin-right:5px"></span>'+esc(o.name)+'</div>').join('')+'</div>';
+ lg.style.display=lay&&legendVisible?'block':'none';
+ $('layoutNorthOverlay').style.display=lay&&northVisible?'block':'none';
+ const sc=scaleCtl.getContainer();if(sc)sc.style.display=(lay&&!scaleVisible)?'none':'';updateScaleAnnotations();
+}
+function fitLayoutMap(){
+ const fr=$('pageFrame');
+ if(currentView!=='layout'){fr.style.width='';fr.style.height='';map.invalidateSize();return}
+ const w=$('mapWrap'),aw=w.clientWidth-36,ah=w.clientHeight-36,ratio=$('pageOrientation').value==='portrait'?1/1.4142:1.4142;
+ let W=aw,H=W/ratio;if(H>ah){H=ah;W=H*ratio}
+ fr.style.width=Math.max(120,Math.floor(W))+'px';fr.style.height=Math.max(100,Math.floor(H))+'px';map.invalidateSize();
+}
+function setViewMode(view){
+ currentView=view;document.body.classList.toggle('layout-mode',view==='layout');document.body.classList.toggle('neatline-clip',view==='layout'&&insertFrameOn);
+ $('dataViewBtn').classList.toggle('primary',view==='data');$('layoutViewBtn').classList.toggle('primary',view==='layout');
+ refreshLayoutOverlays();setTimeout(fitLayoutMap,40);
+ status(view==='data'?'Data View · Edit and analyze geographic data':'Layout View · Compose your map for printing');
+}
+$('dataViewBtn').onclick=()=>setViewMode('data');$('layoutViewBtn').onclick=()=>setViewMode('layout');$('layoutBtn').onclick=()=>{setViewMode('layout')};
+$('layoutTitleBtn').onclick=()=>{const t=prompt('Map layout title',layoutTitle);if(t!==null){layoutTitle=t;refreshLayoutOverlays()}};
+$('layoutLegendBtn').onclick=()=>{legendVisible=!legendVisible;refreshLayoutOverlays()};
+$('layoutNorthBtn').onclick=()=>{northVisible=!northVisible;refreshLayoutOverlays()};
+$('layoutScaleBtn').onclick=()=>{scaleVisible=!scaleVisible;refreshLayoutOverlays()};
+$('pageSize').onchange=$('pageOrientation').onchange=()=>{fitLayoutMap();refreshLayoutOverlays()};
+window.addEventListener('resize',()=>setTimeout(fitLayoutMap,60));
+function niceLen(m){const p=Math.pow(10,Math.floor(Math.log10(m))),n=m/p;return (n>=5?5:n>=2?2:1)*p}
+function doPrint(){
+ const mapEl=$('map'),r0=mapEl.getBoundingClientRect();if(!r0.width||!r0.height)return alert('Map is not visible yet.');
+ const pos=el=>{const r=el.getBoundingClientRect();return 'left:'+((r.left-r0.left)/r0.width*100)+'%;top:'+((r.top-r0.top)/r0.height*100)+'%;width:'+(r.width/r0.width*100)+'%;height:'+(r.height/r0.height*100)+'%'};
+ const imgs=sel=>[...mapEl.querySelectorAll(sel)].filter(t=>t.complete&&t.naturalWidth>0).map(t=>'<img src="'+t.src+'" style="position:absolute;'+pos(t)+(t.classList.contains('leaflet-image-layer')?';opacity:.85':'')+'">').join('');
+ const canv=[...mapEl.querySelectorAll('canvas')].map(c=>{try{return '<img src="'+c.toDataURL('image/png')+'" style="position:absolute;'+pos(c)+'">'}catch(e){return ''}}).join('');
+ const maskPrint=(imageryMaskIndex!==null&&maskSvg.childNodes.length)?'<img src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(maskSvg))+'" style="position:absolute;left:0;top:0;width:100%;height:100%">':'';const mapContent=($('basemap').value==='none'?'':imgs('img.leaflet-tile'))+maskPrint+imgs('img.leaflet-image-layer')+canv+imgs('img.leaflet-marker-icon')+(insertGridOn?'<div style="position:absolute;inset:0;background-image:linear-gradient(to right,'+gridConfig.color+'88 1px,transparent 1px),linear-gradient(to bottom,'+gridConfig.color+'88 1px,transparent 1px);background-size:'+Math.max(10,gridConfig.interval*100)+'px '+Math.max(10,gridConfig.interval*100)+'px;pointer-events:none"></div>':'');const content='<div class="map-clip" style="position:absolute;inset:0;overflow:hidden;'+(insertFrameOn?'clip-path:inset(2%);':'')+'">'+mapContent+'</div>'+(insertFrameOn?'<div style="position:absolute;inset:2%;border:1px solid #182f43;background:transparent;pointer-events:none"></div>':'');
+ const page=$('pageSize').value,orient=$('pageOrientation').value;let [pw,ph]=PAGES[page];if(orient==='portrait')[pw,ph]=[ph,pw];
+ const k=pw/297,availW=pw-20,availH=ph-20-18*k-8*k,ar=r0.width/r0.height;let fw=availW,fh=fw/ar;if(fh>availH){fh=availH;fw=fh*ar}
+ const cy=r0.height/2,p1=map.containerPointToLatLng([r0.width/2-50,cy]),p2=map.containerPointToLatLng([r0.width/2+50,cy]),mpp=map.distance(p1,p2)/100,ground=mpp*r0.width,ratio=Math.round(ground/(fw/1000)),bar=niceLen(ground*.2),barPct=bar/ground*100;
+ const barLabel=bar>=1000?(bar/1000)+' km':bar+' m';
+ const legend=layers.filter(o=>o.visible).map(o=>'<div><i style="display:inline-block;width:3mm;height:2.4mm;background:'+o.color+';border:.2mm solid #555;margin-right:1.5mm"></i>'+esc(o.name)+'</div>').join('');
+ const win=window.open('','_blank');if(!win)return alert('Allow pop-ups to print the layout.');
+ win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(layoutTitle)}</title><style>@page{size:${page} ${orient};margin:10mm}html,body{margin:0}body{font:${3.2*k}mm Arial,sans-serif;color:#222;width:${availW}mm}.heading{text-align:center;border-bottom:.4mm solid #233e56;padding:0 0 ${1.5*k}mm}.heading h1{font-size:${7*k}mm;margin:0 0 ${1*k}mm}.frame{width:${fw}mm;height:${fh}mm;position:relative;overflow:hidden;border:.3mm solid #333;margin:${2*k}mm auto;background:#e5ebef}.legend{position:absolute;left:${2*k}mm;bottom:${9*k}mm;background:#ffffffee;border:.2mm solid #666;padding:${2*k}mm;font-size:${3*k}mm}.north{position:absolute;right:${3*k}mm;top:${3*k}mm;background:#ffffffd9;padding:${1*k}mm ${2*k}mm;text-align:center;font-weight:bold;font-size:${6*k}mm;line-height:1}.scale{position:absolute;left:${2*k}mm;bottom:${2*k}mm;background:#ffffffe6;padding:${1*k}mm ${2*k}mm;font-size:${2.8*k}mm}.scale b{display:block;height:${1.6*k}mm;border:.25mm solid #111;border-top:0;width:${barPct/100*fw-4*k}mm;min-width:10mm}.foot{display:flex;justify-content:space-between;font-size:${2.6*k}mm}
+.inset-map-box{position:absolute;width:220px;height:155px;background:#fff;border:2px solid #243b50;box-shadow:0 2px 8px #0004;pointer-events:auto;display:flex;flex-direction:column;resize:both;overflow:hidden;min-width:140px;min-height:100px}
+.inset-map-head{height:23px;flex:0 0 23px;background:#e9f0e8;color:#203b2c;font:600 11px Arial,sans-serif;padding:4px 6px;box-sizing:border-box;cursor:move;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #536575;user-select:none}
+.inset-map-head .inset-close{border:0;background:transparent;padding:0 3px;width:auto;color:#8b2525;font-weight:bold;font-size:13px;line-height:14px}
+.inset-map-canvas{flex:1;min-height:0;width:100%;background:#e1e7e9}
+.inset-map-box .leaflet-control-attribution{display:none!important}
+@media print{.inset-map-box{box-shadow:none}}
+</style></head><body><div class="heading"><h1>${esc(layoutTitle)}</h1><div>GIS Idris · Display CRS ${esc($('crsSelect').value)} · ${new Date().toLocaleDateString()}</div></div><div class="frame">${content}${legendVisible?'<div class="legend"><b>Legend</b>'+legend+'</div>':''}${northVisible?'<div class="north">▲<br><span style="font-size:.6em">N</span></div>':''}${scaleVisible?'<div class="scale"><b></b>'+barLabel+' · approx. 1:'+ratio.toLocaleString()+' at '+page+'</div>':''}</div><div class="foot"><span>Prepared with GIS Idris · Basemap tiles © Esri · Scale is approximate (Web Mercator) — verify before official use</span><span>Features: ${visibleFC().features.length}</span></div><script>window.onload=()=>setTimeout(()=>window.print(),700)<\/script>
+
+</body></html>`);
+ win.document.close();
+}
+$('exportPdfBtn').onclick=()=>{if(currentView!=='layout'){setViewMode('layout');setTimeout(doPrint,900)}else doPrint()};
+$('exportJpegBtn').onclick=async()=>{
+ try{if(currentView!=='layout'){setViewMode('layout');await new Promise(r=>setTimeout(r,450));}else await new Promise(r=>setTimeout(r,100));
+  if(typeof html2canvas!=='function')throw Error('JPEG export library did not load. Check your internet connection.');
+  status('Preparing JPEG export…');const target=$('pageFrame');
+  const canvas=await html2canvas(target,{useCORS:true,allowTaint:false,backgroundColor:'#ffffff',scale:2,logging:false,ignoreElements:el=>!!(el.classList&&(el.classList.contains('leaflet-control-attribution')||el.classList.contains('leaflet-control-zoom')||el.classList.contains('inset-close'))),onclone:clonedDoc=>{if(insertFrameOn){const clonedFrame=clonedDoc.getElementById('pageFrame');if(clonedFrame){clonedFrame.style.background='#fff';clonedFrame.style.overflow='hidden'}const clippedIds=['map','layoutTitleOverlay','layoutLegendOverlay','layoutNorthOverlay','insertGridOverlay','insetMapsLayer'];clippedIds.forEach(id=>{const el=clonedDoc.getElementById(id);if(el){el.style.clipPath='inset(8px)';el.style.webkitClipPath='inset(8px)'}});const frame=clonedDoc.getElementById('insertFrameOverlay');if(frame){frame.style.display='block';frame.style.inset='8px';frame.style.outline='none'}}}});
+  const a=document.createElement('a');a.download='GIS_Idris_Map.jpg';a.href=canvas.toDataURL('image/jpeg',0.94);a.click();status('JPEG map exported');
+ }catch(e){alert('JPEG export failed: '+e.message+'\nSome satellite tile services block image export. Try turning the basemap off and export again.');status('JPEG export failed')}
+};
+
+/* ---------- Panels (Layers left, one TOOLS panel right), header actions ---------- */
+const small=()=>window.innerWidth<=800;
+const settle=()=>setTimeout(()=>{map.invalidateSize();fitLayoutMap()},220);
+function basemapLabel(){$('basemapBtn').textContent='Basemap: '+({satellite:'Satellite',terrain:'Terrain',none:'Off'}[$('basemap').value]||'Off')}
+function setTools(on){document.body.classList.toggle('tools-open',on);$('toolsBtn').textContent=on?'TOOLS  −':'TOOLS  +';if(on&&small())document.body.classList.add('layers-closed');settle()}
+function setLayers(on){document.body.classList.toggle('layers-closed',!on);if(on&&small())setTools(false);else settle()}
+function closeRight(){setTools(false)}
+$('toolsBtn').onclick=()=>setTools(!document.body.classList.contains('tools-open'));
+$('layersToggle').onclick=()=>setLayers(document.body.classList.contains('layers-closed'));
+document.querySelectorAll('.acc-head').forEach(h=>h.onclick=()=>{
+ const acc=h.parentElement,open=!acc.classList.contains('open');
+ document.querySelectorAll('.acc').forEach(a=>{a.classList.remove('open');a.querySelector('.acc-head span').textContent='+'});
+ if(open){acc.classList.add('open');h.querySelector('span').textContent='−'}});
+$('basemapBtn').onclick=()=>{const s=$('basemap');s.value=s.value==='satellite'?'none':s.value==='none'?'terrain':'satellite';s.onchange();basemapLabel()};
+$('basemap').addEventListener('change',basemapLabel);
+
+/* Search: "lat, lon" or a place name (OpenStreetMap Nominatim) */
+let searchMarker=null;
+function placeSearch(ll,label,bounds){if(searchMarker)map.removeLayer(searchMarker);searchMarker=L.marker(ll).addTo(map).bindPopup(esc(label)).openPopup();if(bounds)map.fitBounds(bounds,{maxZoom:17});else map.setView(ll,16);status('Found: '+label)}
+async function doSearch(){
+ const q=$('searchInput').value.trim();if(!q)return;
+ const m=q.match(/^(-?\d+(?:\.\d+)?)[\s,;]+(-?\d+(?:\.\d+)?)$/);
+ if(m){const lat=+m[1],lon=+m[2];if(Math.abs(lat)<=90&&Math.abs(lon)<=180){placeSearch([lat,lon],q);return}}
+ status('Searching…');
+ try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q));if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();
+  if(!j.length){status('No result for “'+q+'”');return alert('No place found for “'+q+'”.')}
+  const p=j[0],bb=(p.boundingbox||[]).map(Number);placeSearch([+p.lat,+p.lon],p.display_name,bb.length===4?[[bb[0],bb[2]],[bb[1],bb[3]]]:null)
+ }catch(e){status('Search failed');alert('Search failed: '+e.message+'\nCheck your internet connection.')}
+}
+$('searchBtn').onclick=doSearch;$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch()});
+
+/* ---------- Insert menu: layout elements, feature selection and attribute query ---------- */
+function fillLayerSelect(sel,preferred){if(!sel)return;const old=sel.value;sel.innerHTML='';layers.forEach((o,i)=>sel.add(new Option(o.name,String(i))));if(layers.length){const ix=Number.isInteger(Number(preferred))&&String(preferred)!==''?Number(preferred):(Number.isInteger(Number(old))&&String(old)!==''?Number(old):selectedLayerIndex);sel.value=String(Math.max(0,Math.min(ix,layers.length-1)))}}
+function refreshInsertLayerOptions(){fillLayerSelect($('insertLayerSelect'));refreshQueryFields()}
+function refreshQueryFields(){[['insertLayerSelect','attributeFieldSelect'],['selectionLayerSelect','selectionFieldSelect']].forEach(([lid,fid])=>{const layer=layers[Number($(lid)?.value)],sel=$(fid);if(!sel)return;const old=sel.value;sel.innerHTML='';sel.add(new Option('Select a field',''));if(layer){const keys=[...new Set(layer.geojson.features.flatMap(f=>Object.keys(f.properties||{})))];keys.forEach(k=>sel.add(new Option(k,k)));if(keys.includes(old))sel.value=old;else if(keys.length)sel.value=keys[0]}});refreshSelectionValueOptions()}
+function refreshSelectionValueOptions(){const layer=layers[Number($('selectionLayerSelect')?.value)],field=$('selectionFieldSelect')?.value,input=$('selectionQueryValue'),list=$('selectionValueOptions');if(!input||!list)return;const prior=input.value;list.innerHTML='';if(!layer||!field)return;const vals=[...new Set(layer.geojson.features.map(f=>f.properties?.[field]).filter(v=>v!==null&&v!==undefined&&String(v)!=='' ).map(v=>String(v)))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));vals.slice(0,2000).forEach(v=>{const opt=document.createElement('option');opt.value=v;list.appendChild(opt)});if(prior&&!vals.includes(prior))input.value=prior}
+function buildQuery(prefix){const field=$(prefix==='selection'?'selectionFieldSelect':'attributeFieldSelect').value,op=$(prefix==='selection'?'selectionOperator':'attributeOperator').value,value=$(prefix==='selection'?'selectionQueryValue':'attributeQueryValue').value.trim();if(!field)throw Error('Select a field from the dropdown.');if(!value)throw Error('Enter a value to query.');const safe=/^(contains|starts|ends)$/.test(op)||!Number.isFinite(Number(value))?"'"+value.replace(/'/g,"\\'")+"'":value;return field+' '+op+' '+safe}
+const insertPanel=$('insertPanel'),selectionPanel=$('selectionPanel');
+if(insertPanel)insertPanel.style.display='none'; if(selectionPanel)selectionPanel.style.display='none';
+$('insertMenuBtn').onclick=()=>{insertPanel.style.display=insertPanel.style.display==='block'?'none':'block';selectionPanel.style.display='none';refreshInsertLayerOptions()};$('insertClose').onclick=()=>insertPanel.style.display='none';
+const osmExtractPanel=$('osmExtractPanel');
+$('osmExtractMenuBtn').onclick=()=>{const open=osmExtractPanel.style.display!=='block';osmExtractPanel.style.display=open?'block':'none';insertPanel.style.display='none';selectionPanel.style.display='none';refreshOsmBoundaryOptions()};
+$('osmExtractPanelClose').onclick=()=>osmExtractPanel.style.display='none';
+$('selectionBtn').onclick=()=>{selectionPanel.style.display=selectionPanel.style.display==='block'?'none':'block';insertPanel.style.display='none';refreshSelectionLayerOptions()};$('selectionClose').onclick=()=>selectionPanel.style.display='none';
+function refreshSelectionLayerOptions(){fillLayerSelect($('selectionLayerSelect'));refreshQueryFields()}
+function updateSelectionPanel(){const n=selectedFeatureRefs.size;['selectionStatus'].forEach(id=>{if($(id))$(id).textContent=n+' feature reference(s) selected.'})}
+$('selectionClear').onclick=()=>{$('clearFeatureSelection').click();updateSelectionPanel()};
+$('selectionLayerSelect').onchange=()=>{refreshQueryFields();$('selectionQueryValue').value=''};$('selectionFieldSelect').onchange=()=>{refreshSelectionValueOptions();$('selectionQueryValue').value=''};$('insertLayerSelect').onchange=refreshQueryFields;
+$('selectionQueryRun').onclick=()=>{
+ try{
+  const ix=Number($('selectionLayerSelect').value),o=layers[ix];
+  if(!o)throw Error('Select a layer first.');
+  const field=$('selectionFieldSelect').value,op=$('selectionOperator').value,value=$('selectionQueryValue').value.trim();
+  if(!field)throw Error('Select a field.');
+  if(value==='')throw Error('Choose or enter a value.');
+  selectedFeatureRefs.clear();
+  const numeric=Number(value),isNum=value!==''&&Number.isFinite(numeric);
+  o.geojson.features.forEach((f,i)=>{
+   const actual=f.properties?.[field];if(actual===undefined||actual===null)return;
+   let ok=false,a=actual,b=value;
+   if(['>','<','>=','<='].includes(op)){a=Number(actual);b=numeric;if(!Number.isFinite(a)||!isNum)return;ok=op==='>'?a>b:op==='<'?a<b:op==='>='?a>=b:a<=b}
+   else if(op==='=')ok=String(actual).toLowerCase()===value.toLowerCase();
+   else if(op==='!=')ok=String(actual).toLowerCase()!==value.toLowerCase();
+   else if(op==='contains')ok=String(actual).toLowerCase().includes(value.toLowerCase());
+   else if(op==='starts')ok=String(actual).toLowerCase().startsWith(value.toLowerCase());
+   else if(op==='ends')ok=String(actual).toLowerCase().endsWith(value.toLowerCase());
+   if(ok)selectedFeatureRefs.add(i+':'+ix);
+  });
+  if(querySelectionOverlay){map.removeLayer(querySelectionOverlay);querySelectionOverlay=null}
+  const chosen=[...selectedFeatureRefs].map(key=>{const [fi,li]=key.split(':').map(Number);return layers[li]?.geojson.features[fi]}).filter(Boolean);
+  if(chosen.length){
+   querySelectionOverlay=L.geoJSON({type:'FeatureCollection',features:chosen},{
+    style:{color:'#ff2d00',weight:5,fillColor:'#ffd400',fillOpacity:.35},
+    pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:8,color:'#ff2d00',weight:3,fillColor:'#ffd400',fillOpacity:.85})
+   }).addTo(map);
+   try{const b=querySelectionOverlay.getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30],maxZoom:16})}catch(e){}
+  }
+  updateSelectionPanel();updateInsertSelectionStatus();
+  const msg=chosen.length+' feature(s) selected where '+field+' '+op+' '+value+'.';
+  $('selectionStatus').textContent=msg;status(msg);
+  if(!chosen.length)alert('No features matched. Check the selected layer, field, operator and value.');
+ }catch(e){alert('Selection query: '+e.message)}
+};
+$('selectionCreateLayer').onclick=()=>$('selectedToLayer').click();$('selectionTable').onclick=()=>$('openQueryTable').click();
+$('insNorth').onclick=()=>{northVisible=!northVisible;refreshLayoutOverlays();status('North arrow '+(northVisible?'enabled':'hidden'))};
+$('insScale').onclick=()=>{scaleVisible=!scaleVisible;refreshLayoutOverlays();status('Scale bar '+(scaleVisible?'enabled':'hidden'))};
+$('insLegend').onclick=()=>{legendVisible=!legendVisible;refreshLayoutOverlays();status('Legend '+(legendVisible?'enabled':'hidden'))};
+$('insTitle').onclick=()=>{const t=prompt('Map title',layoutTitle);if(t!==null){layoutTitle=t;refreshLayoutOverlays()}};
+$('insGrid').onclick=()=>{insertGridOn=!insertGridOn;$('insertGridOverlay').style.display=insertGridOn?'block':'none';renderCoordinateGrid();status('Coordinate grid '+(insertGridOn?'enabled':'hidden'))};
+$('insFrame').onclick=()=>{insertFrameOn=!insertFrameOn;$('insertFrameOverlay').style.display=insertFrameOn?'block':'none';applyNeatlineStyle();document.body.classList.toggle('neatline-clip',currentView==='layout'&&insertFrameOn);status('Neatline/frame '+(insertFrameOn?'enabled — outside content clipped':'hidden'))};
+function addInsetMap(){
+ const id=++insetMapCounter,box=document.createElement('div');box.className='inset-map-box';box.dataset.insetId=String(id);box.style.left=(18+((id-1)%4)*24)+'px';box.style.top=(55+((id-1)%4)*24)+'px';
+ const head=document.createElement('div');head.className='inset-map-head';const label=document.createElement('span');label.textContent='Inset map '+id;const close=document.createElement('button');close.className='inset-close';close.type='button';close.textContent='×';close.title='Remove inset map';head.append(label,close);
+ const canvas=document.createElement('div');canvas.className='inset-map-canvas';box.append(head,canvas);$('insetMapsLayer').appendChild(box);
+ const mini=L.map(canvas,{zoomControl:true,attributionControl:false,preferCanvas:true,zoomDelta:.5,zoomSnap:.25,wheelPxPerZoomLevel:180});
+ const baseKey=$('basemap')?.value||'satellite';if(baseKey!=='none'&&basemaps[baseKey])L.tileLayer(baseKey==='terrain'?'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}':'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:17}).addTo(mini);
+ const miniLayers=[];layers.filter(o=>o.visible).forEach(o=>{try{const ml=L.geoJSON(o.geojson,{style:()=>({color:o.style?.color||o.color,weight:o.style?.weight??1.5,fillColor:o.style?.fillColor||o.color,fillOpacity:o.style?.mode==='hollow'||o.style?.mode==='outline'?0:(o.style?.fillOpacity??.16),dashArray:o.style?.lineStyle==='dash'?'6 4':o.style?.lineStyle==='dot'?'2 4':null}),pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:Math.max(2,Math.min(4,o.style?.radius??4)),color:o.style?.color||o.color,fillColor:o.style?.fillColor||o.color,fillOpacity:o.style?.fillOpacity??.8,weight:1})}).addTo(mini);miniLayers.push(ml)}catch(e){}});
+ const current=map.getCenter();mini.setView(current,Math.max(2,map.getZoom()-2));let bounds=null;miniLayers.forEach(l=>{try{const b=l.getBounds();if(b.isValid())bounds=bounds?bounds.extend(b):b}catch(e){}});if(bounds&&bounds.isValid())mini.fitBounds(bounds,{padding:[8,8],maxZoom:8});
+ const rec={id,box,head,label,mini,canvas,miniLayers};insetMaps.push(rec);
+ close.onclick=e=>{e.stopPropagation();mini.remove();box.remove();const i=insetMaps.indexOf(rec);if(i>=0)insetMaps.splice(i,1)};
+ let drag=null;head.addEventListener('pointerdown',e=>{if(e.target===close||e.button!==0)return;drag={x:e.clientX,y:e.clientY,left:box.offsetLeft,top:box.offsetTop};head.setPointerCapture?.(e.pointerId);e.preventDefault()});head.addEventListener('pointermove',e=>{if(!drag)return;box.style.left=Math.max(0,drag.left+e.clientX-drag.x)+'px';box.style.top=Math.max(0,drag.top+e.clientY-drag.y)+'px'});const endDrag=()=>drag=null;head.addEventListener('pointerup',endDrag);head.addEventListener('pointercancel',endDrag);
+ head.addEventListener('dblclick',e=>{if(e.target===close)return;const name=prompt('Inset map title',label.textContent);if(name!==null&&name.trim())label.textContent=name.trim();const w=prompt('Inset map width in pixels',box.offsetWidth);if(w&&Number(w)>=140)box.style.width=Math.min(900,Number(w))+'px';const h=prompt('Inset map height in pixels',box.offsetHeight);if(h&&Number(h)>=100)box.style.height=Math.min(700,Number(h))+'px';setTimeout(()=>mini.invalidateSize(),60)});
+ box.style.display=currentView==='layout'?'flex':'none';setTimeout(()=>mini.invalidateSize(),100);status('Inset map '+id+' added. Drag its green title bar to move; double-click the title to rename/resize.');
+}
+$('insInsetMap').onclick=addInsetMap;
+function updateInsertSelectionStatus(){const n=selectedFeatureRefs.size;$('insertSelectionStatus').textContent=n+' feature reference(s) selected. Click more features or use Select by query.'}
+$('clearFeatureSelection').onclick=()=>{selectedFeatureRefs.clear();if(querySelectionOverlay){map.removeLayer(querySelectionOverlay);querySelectionOverlay=null}layers.forEach(o=>{try{o.leaflet.setStyle({color:o.color,weight:2,fillColor:o.color,fillOpacity:.16});o.leaflet.eachLayer(l=>{if(l.setStyle)l.setStyle({color:o.color,weight:2,fillColor:o.color,fillOpacity:.16})})}catch(e){}});updateInsertSelectionStatus();updateSelectionPanel();$('selectionStatus').textContent='0 feature reference(s) selected.';status('Feature selection cleared')};
+function parseAttributeQuery(q){const m=q.trim().match(/^([\w .-]+)\s*(=|!=|>=|<=|>|<|contains|starts|ends)\s*(.*?)$/i);if(!m)throw Error('Use FIELD = value, FIELD > number, FIELD contains text, etc.');let field=m[1].trim(),op=m[2].toLowerCase(),raw=m[3].trim(),value=raw.replace(/^['"]|['"]$/g,'');if(!value)throw Error('Enter a query value.');return {field,op,value}}
+$('querySelectBtn').onclick=()=>{try{const ix=Number($('insertLayerSelect').value),o=layers[ix];if(!o)throw Error('Load and select a layer first.');const {field,op,value}=parseAttributeQuery(buildQuery('insert'));let matched=0;const numeric=Number(value),isNum=value!==''&&Number.isFinite(numeric);o.geojson.features.forEach((f,i)=>{const actual=f.properties?.[field];if(actual===undefined)return;let ok=false,a=actual,b=value;if(['>','<','>=','<='].includes(op)){a=Number(actual);b=numeric;if(!Number.isFinite(a)||!isNum)return;ok=op==='>'?a>b:op==='<'?a<b:op==='>='?a>=b:a<=b}else if(op==='=')ok=String(actual).toLowerCase()===value.toLowerCase();else if(op==='!=')ok=String(actual).toLowerCase()!==value.toLowerCase();else if(op==='contains')ok=String(actual).toLowerCase().includes(value.toLowerCase());else if(op==='starts')ok=String(actual).toLowerCase().startsWith(value.toLowerCase());else if(op==='ends')ok=String(actual).toLowerCase().endsWith(value.toLowerCase());if(ok){selectedFeatureRefs.add(i+':'+ix);matched++}});renderLayers();updateInsertSelectionStatus();status('Query selected '+matched+' features from '+o.name);if(!matched)alert('No features matched this query. Check the field name and value.')}catch(e){alert('Attribute query: '+e.message)}};
+$('selectedToLayer').onclick=()=>{const chosen=[];selectedFeatureRefs.forEach(key=>{const [fi,li]=key.split(':').map(Number),o=layers[li],f=o?.geojson.features[fi];if(f)chosen.push(JSON.parse(JSON.stringify(f)))});if(!chosen.length)return alert('Select features on the map or run an attribute query first.');addLayer('Selected features '+new Date().toLocaleTimeString(),{type:'FeatureCollection',features:chosen},'#ff7028',true);selectedFeatureRefs.clear();updateInsertSelectionStatus();status('Created layer from '+chosen.length+' selected features')};
+$('drawingsToLayerInsert').onclick=()=>$('drawingsToLayer').click();
+$('openQueryTable').onclick=()=>{toggleAttributes();try{const {field,op,value}=parseAttributeQuery(buildQuery('insert'));$('status').textContent='Query prepared for '+field+' '+op+' '+value+'; use Select by query to select matching records.'}catch(e){}};
+$('selectByClickHelp').onclick=()=>alert('Click a feature on the map to select it. Open Insert to query attributes or create a new layer from selected features. You can select multiple features before creating the output layer.');
+const oldRenderLayers=renderLayers;renderLayers=function(){oldRenderLayers();refreshInsertLayerOptions();refreshSelectionLayerOptions();updateSelectionPanel()};
+
+// Layout element editing: drag to reposition; double-click for practical options.
+const layoutElementIds=['layoutTitleOverlay','layoutLegendOverlay','layoutNorthOverlay','insertFrameOverlay','insertGridOverlay'];
+function enableElementEditing(el){if(!el||el.dataset.editBound)return;el.dataset.editBound='1';let drag=null;
+ el.addEventListener('pointerdown',e=>{if(currentView!=='layout'||e.button!==0)return;drag={x:e.clientX,y:e.clientY,left:el.offsetLeft,top:el.offsetTop};el.setPointerCapture?.(e.pointerId);el.classList.add('layout-editing');e.preventDefault()});
+ el.addEventListener('pointermove',e=>{if(!drag)return;const parent=el.offsetParent||el.parentElement;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;el.style.left=(drag.left+dx)+'px';el.style.top=(drag.top+dy)+'px';el.style.right='auto';el.style.bottom='auto'});
+ const stop=()=>{drag=null;el.classList.remove('layout-editing')};el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop);
+ el.addEventListener('dblclick',()=>{if(el.id==='layoutNorthOverlay'){const glyph=prompt('North arrow symbol (e.g. ▲, ↑, N)',el.dataset.glyph||'▲');if(glyph!==null){el.dataset.glyph=glyph;el.innerHTML=esc(glyph)+'<br><span style="font-size:14px">N</span>'}const size=prompt('North arrow size in pixels',parseInt(getComputedStyle(el).fontSize)||20);if(size&&Number(size)>5)el.style.fontSize=Number(size)+'px'}else if(el.id==='layoutTitleOverlay'){const t=prompt('Map title',layoutTitle);if(t!==null){layoutTitle=t;el.textContent=t}const size=prompt('Title font size in pixels',parseInt(getComputedStyle(el).fontSize)||17);if(size&&Number(size)>5)el.style.fontSize=Number(size)+'px'}else if(el.id==='layoutLegendOverlay'){const size=prompt('Legend font size in pixels',parseInt(getComputedStyle(el).fontSize)||11);if(size&&Number(size)>5)el.style.fontSize=Number(size)+'px';const w=prompt('Legend maximum width in pixels',parseInt(getComputedStyle(el).maxWidth)||220);if(w&&Number(w)>40)el.style.maxWidth=Number(w)+'px'}else if(el.id==='insertFrameOverlay'){editFrameOptions()}else if(el.id==='insertGridOverlay'){editGridOptions()}});
+}
+layoutElementIds.forEach(id=>enableElementEditing($(id)));
+function visualGallery(title,items,current,onChoose){
+ const cards=items.map(it=>`<button type="button" class="symbol-card ${it.id===current?'selected':''}" data-symbol-choice="${it.id}"><span class="sample">${it.preview}</span><span class="card-label">${it.label}</span></button>`).join('');
+ modal(title,`<p>Choose a style visually, as in a desktop GIS symbol gallery. The selected option is outlined in blue.</p><div class="symbol-gallery">${cards}</div><div class="field"><label>Symbol size (px)</label><input id="gallerySize" type="number" min="8" max="80" value="${title.includes('North')?parseInt(getComputedStyle($('layoutNorthOverlay')).fontSize)||28:parseInt(getComputedStyle(scaleCtl.getContainer()).fontSize)||10}"></div>`,()=>{
+  const selected=$('modalBody').querySelector('.symbol-card.selected');if(!selected)throw Error('Select a style first.');onChoose(selected.dataset.symbolChoice,Math.max(8,Math.min(80,Number($('gallerySize').value)||20)));
+ });
+ $('modalBody').querySelectorAll('[data-symbol-choice]').forEach(b=>b.addEventListener('click',()=>{$('modalBody').querySelectorAll('[data-symbol-choice]').forEach(x=>x.classList.remove('selected'));b.classList.add('selected')}));
+}
+function editNorthOptions(){
+ const options=[
+  {id:'classic',label:'Classic compass',preview:'<span style="color:#24384a">▲<br><small>N</small></span>'},
+  {id:'needle',label:'Needle',preview:'<span style="color:#24384a">⬆<br><small>N</small></span>'},
+  {id:'split',label:'Two-tone arrow',preview:'<span style="color:#b42318">◢</span><span style="color:#24384a">◤</span><br><small>N</small>'},
+  {id:'star',label:'Compass star',preview:'<span style="color:#24384a">✥<br><small>N</small></span>'},
+  {id:'minimal',label:'Minimal arrow',preview:'<span style="color:#24384a">↑<br><small>N</small></span>'},
+  {id:'ornate',label:'Ornate compass',preview:'<span style="color:#24384a">✣<br><small>N</small></span>'}
+ ];
+ visualGallery('North Arrow Style Gallery',options,northArrowStyle,(style,size)=>{northArrowStyle=style;const el=$('layoutNorthOverlay');const glyph={classic:'▲',needle:'⬆',split:'◢',star:'✥',minimal:'↑',ornate:'✣'}[style]||'▲';el.dataset.glyph=glyph;el.style.fontSize=size+'px';el.innerHTML=esc(glyph)+'<br><span style="font-size:.65em">N</span>';refreshLayoutOverlays();status('North arrow style: '+style)});
+}
+function editScaleOptions(){
+ const options=[
+  {id:'alternating',label:'Alternating blocks',preview:'<span class="scale-sample segmented"></span>'},
+  {id:'simple',label:'Simple outline',preview:'<span class="scale-sample"></span>'},
+  {id:'double',label:'Double line',preview:'<span class="scale-sample double"></span>'},
+  {id:'ticks',label:'Tick marks',preview:'<span class="scale-sample ticks"></span>'},
+  {id:'line',label:'Single line',preview:'<span class="scale-sample ticks" style="transform:scaleY(.65)"></span>'},
+  {id:'text',label:'Text only',preview:'<span style="font-size:13px;font-weight:700">0 ─── 1 km</span>'}
+ ];
+ visualGallery('Scale Bar Style Gallery',options,scaleBarStyle,(style,size)=>{scaleBarStyle=style;const c=scaleCtl.getContainer();if(!c)return;c.dataset.scaleStyle=style;c.style.fontSize=size+'px';c.classList.remove('scale-style-alternating','scale-style-simple','scale-style-double','scale-style-ticks','scale-style-line','scale-style-text');c.classList.add('scale-style-'+style);const units=prompt('Scale units: metric or imperial',c.dataset.units||'metric');if(units!==null){c.dataset.units=units.toLowerCase();scaleCtl.options.metric=units.toLowerCase()!=='imperial';scaleCtl.options.imperial=units.toLowerCase()==='imperial'}const width=prompt('Scale maximum width in pixels',scaleCtl.options.maxWidth||100);if(width!==null&&Number(width)>20)scaleCtl.options.maxWidth=Math.max(40,Math.min(400,Number(width)));const showRatio=confirm('Show representative fraction (e.g. 1:50,000)?');scaleDisplay.showRatio=showRatio;const showStatement=confirm('Show a scale statement (e.g. Scale 1 cm represents 500 m)?');scaleDisplay.showStatement=showStatement;if(showStatement){const statement=prompt('Scale statement text',scaleDisplay.statement||'Scale');if(statement!==null)scaleDisplay.statement=statement;}scaleCtl.remove();scaleCtl.addTo(map);const newC=scaleCtl.getContainer();newC.dataset.scaleStyle=style;newC.style.fontSize=size+'px';newC.classList.add('scale-style-'+style);updateScaleAnnotations();refreshLayoutOverlays();status('Scale style and annotations updated: '+style)});
+}
+$('editNorth').onclick=editNorthOptions;
+$('editScale').onclick=editScaleOptions;$('editTitle').onclick=()=>$('insTitle').click();$('editLegend').onclick=()=>{const el=$('layoutLegendOverlay'),size=prompt('Legend font size in pixels',parseInt(getComputedStyle(el).fontSize)||11);if(size&&Number(size)>5)el.style.fontSize=Number(size)+'px'};$('editFrame').onclick=editFrameOptions;$('editGrid').onclick=editGridOptions;
+function editGridOptions(){const type=prompt('Grid type: geographic, screen',gridConfig.type);if(type===null)return;if(!['geographic','screen'].includes(type.toLowerCase()))return alert('Choose geographic or screen.');gridConfig.type=type.toLowerCase();const iv=prompt(gridConfig.type==='screen'?'Grid interval in pixels':'Geographic interval in decimal degrees (e.g. 0.05)',String(gridConfig.interval));if(iv!==null&&Number(iv)>0)gridConfig.interval=Number(iv);const fmt=prompt('Label format: decimal or dms',gridConfig.format);if(fmt!==null&&['decimal','dms'].includes(fmt.toLowerCase()))gridConfig.format=fmt.toLowerCase();const labels=prompt('Show coordinate labels? yes/no',gridConfig.labels?'yes':'no');if(labels!==null)gridConfig.labels=/^y/i.test(labels);const col=prompt('Grid line colour (CSS colour)',gridConfig.color);if(col)gridConfig.color=col;const width=prompt('Grid line width in pixels',String(gridConfig.width));if(width!==null&&Number(width)>0)gridConfig.width=Math.min(5,Number(width));const fs=prompt('Label font size in pixels',String(gridConfig.fontSize));if(fs!==null&&Number(fs)>4)gridConfig.fontSize=Math.min(24,Number(fs));renderCoordinateGrid();status('Coordinate grid properties updated')} 
+const scaleEl=scaleCtl.getContainer();if(scaleEl){enableElementEditing(scaleEl);scaleEl.addEventListener('dblclick',editScaleOptions)}
+
+/* ---------- OpenStreetMap feature extraction by selected boundary ---------- */
+function refreshOsmBoundaryOptions(){
+ const sel=$('osmBoundaryLayer');if(!sel)return;const old=sel.value;
+ const polyLayers=layers.map((o,i)=>({o,i})).filter(({o})=>o.geojson.features.some(f=>f.geometry&&['Polygon','MultiPolygon'].includes(f.geometry.type)));
+ sel.innerHTML='<option value="">Select polygon boundary…</option>'+polyLayers.map(({o,i})=>'<option value="'+i+'">'+esc(o.name)+'</option>').join('');
+ if(polyLayers.some(x=>String(x.i)===old))sel.value=old;else if(selectedLayerIndex>=0&&polyLayers.some(x=>x.i===selectedLayerIndex))sel.value=String(selectedLayerIndex);
+}
+const _renderLayersForOsm=renderLayers;
+renderLayers=function(){_renderLayersForOsm();refreshOsmBoundaryOptions()};
+function osmFeatureTags(tags){return Object.entries(tags||{}).reduce((a,[k,v])=>{a[k]=v;return a},{})}
+function osmBoundaryPolygons(boundary){
+ const out=[];for(const f of boundary.features||[]){if(!f.geometry)continue;if(f.geometry.type==='Polygon')out.push(f);else if(f.geometry.type==='MultiPolygon'){try{out.push(...f.geometry.coordinates.map(c=>turf.polygon(c,f.properties||{})))}catch(e){}}}return out;
+}
+function osmFeatureInsideOrTouches(feature,boundary){
+ try{
+  const bb=turf.bbox(feature),polys=osmBoundaryPolygons(boundary).filter(f=>{const x=turf.bbox(f);return !(bb[2]<x[0]||bb[0]>x[2]||bb[3]<x[1]||bb[1]>x[3])});
+  if(!polys.length)return false;
+  if(feature.geometry.type==='Point')return polys.some(f=>turf.booleanPointInPolygon(feature,f));
+  if(['Polygon','MultiPolygon'].includes(feature.geometry.type))return polys.some(f=>{try{return !!turf.intersect(feature,f)}catch(e){return false}});
+  if(['LineString','MultiLineString'].includes(feature.geometry.type))return osmClipFeatureToBoundary(feature,boundary).length>0;
+  return false;
+ }catch(e){return false}
+}
+// Return actual clipped geometries, not merely lines that happen to touch the study boundary.
+function osmClipFeatureToBoundary(feature,boundary){
+ const result=[],polys=osmBoundaryPolygons(boundary),props={...(feature.properties||{})};
+ if(feature.geometry.type==='Point')return polys.some(p=>turf.booleanPointInPolygon(feature,p))?[feature]:[];
+ if(['Polygon','MultiPolygon'].includes(feature.geometry.type)){
+  for(const poly of polys){try{const inter=turf.intersect(feature,poly);if(inter&&inter.geometry)result.push(turf.feature(inter.geometry,props))}catch(e){}}
+  return result;
+ }
+ if(!['LineString','MultiLineString'].includes(feature.geometry.type))return result;
+ const lines=feature.geometry.type==='LineString'?[feature.geometry.coordinates]:feature.geometry.coordinates;
+ const boundaryLines=[];for(const p of polys){try{const ln=turf.polygonToLine(p);if(ln.geometry.type==='LineString')boundaryLines.push(ln);else if(ln.geometry.type==='MultiLineString')boundaryLines.push(...ln.geometry.coordinates.map(c=>turf.lineString(c)))}catch(e){}}
+ for(const coords of lines){
+  if(!coords||coords.length<2)continue;
+  let line;try{line=turf.lineString(coords,props)}catch(e){continue}
+  let pieces=[line];
+  if(typeof turf.lineSplit==='function'){
+   for(const edge of boundaryLines){const next=[];for(const piece of pieces){try{const split=turf.lineSplit(piece,edge);if(split.features.length>1)next.push(...split.features);else next.push(piece)}catch(e){next.push(piece)}}pieces=next}
+  }
+  for(const piece of pieces){
+   const c=piece.geometry?.coordinates;if(!c||c.length<2)continue;
+   let inside=false;for(let i=1;i<c.length;i++){const a=c[i-1],b=c[i],mid=turf.point([(a[0]+b[0])/2,(a[1]+b[1])/2]);if(polys.some(p=>turf.booleanPointInPolygon(mid,p))){inside=true;break}}
+   if(inside){try{result.push(turf.lineString(c,props))}catch(e){}}
+  }
+ }
+ return result;
+}
+$('osmExtractBtn').onclick=async()=>{
+ const btn=$('osmExtractBtn'),out=$('osmExtractStatus');
+ try{
+  const bi=$('osmBoundaryLayer').value;if(bi==='')throw Error('Select a polygon boundary layer first.');
+  const boundary=layers[Number(bi)].geojson;
+  const bbox=turf.bbox(boundary);if(!bbox.every(Number.isFinite))throw Error('The selected boundary has no valid extent.');
+  const cats=[
+   ['osmRoads','Roads',{way:'["highway"]'}],
+   ['osmRailways','Railways',{way:'["railway"]'}],
+   ['osmWaterways','Waterways',{way:'["waterway"]'}],
+   ['osmWater','Water bodies',{way:'["natural"="water"]',relation:'["natural"="water"]'}],
+   ['osmPlaces','Places / settlements',{node:'["place"]'}],
+   ['osmBuildings','Buildings',{way:'["building"]'}],
+   ['osmAmenities','Amenities / facilities',{node:'["amenity"]'}],
+   ['osmLanduse','Land use / natural areas',{way:'["landuse"]',natural:'["natural"]'}]
+  ].filter(c=>$(c[0]).checked);
+  if(!cats.length)throw Error('Select at least one feature category.');
+  if((bbox[2]-bbox[0])*(bbox[3]-bbox[1])>25)throw Error('The boundary extent is very large. Select a smaller study area (for example a state or LGA) to avoid excessive downloads.');
+  btn.disabled=true;btn.textContent='Extracting…';
+  const queries=[];
+  cats.forEach(([id,label,tags])=>{
+   if(id==='osmRoads')queries.push(`way["highway"](${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]});`);
+   if(id==='osmRailways')queries.push(`way["railway"](${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]});`);
+   if(id==='osmWaterways')queries.push(`way["waterway"](${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]});`);
+   if(id==='osmWater')queries.push(`way["natural"="water"](${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]});way["waterway"="riverbank"](${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]});`);
+   if(id==='osmPlaces')queries.push(`node["place"](${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]});`);
+   if(id==='osmBuildings')queries.push(`way["building"](${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]});`);
+   if(id==='osmAmenities')queries.push(`node["amenity"](${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]});`);
+   if(id==='osmLanduse')queries.push(`way["landuse"](${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]});way["natural"](${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]});`);
+  });
+  out.textContent='Requesting OpenStreetMap data for '+cats.map(c=>c[1]).join(', ')+'…';
+  const q='[out:json][timeout:90];('+queries.join('')+');out body geom;';
+  let response,data,lastErr;
+  for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.nchc.org.tw/api/interpreter']){
+   try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q)});if(!response.ok)throw Error('Overpass server returned HTTP '+response.status);data=await response.json();break}catch(e){lastErr=e;response=null}
+  }
+  if(!response||!data)throw Error('Could not retrieve OSM data. Try again later or use a smaller boundary. '+(lastErr?.message||''));
+  const fs=[];
+  for(const el of data.elements||[]){
+   let f=null;const props={...(el.tags||{}),osm_id:el.id,osm_type:el.type,source:'OpenStreetMap'};
+   if(el.type==='node'&&Number.isFinite(el.lat)&&Number.isFinite(el.lon))f=turf.point([el.lon,el.lat],props);
+   else if(el.type==='way'&&Array.isArray(el.geometry)&&el.geometry.length>=2){
+    const coords=el.geometry.map(p=>[p.lon,p.lat]);const closed=coords.length>=4&&coords[0][0]===coords.at(-1)[0]&&coords[0][1]===coords.at(-1)[1];
+    const wantsPoly=closed&&(el.tags?.building||el.tags?.landuse||el.tags?.natural==='water'||el.tags?.natural==='wood'||el.tags?.leisure||el.tags?.waterway==='riverbank');
+    if(wantsPoly){try{f=turf.polygon([coords],props)}catch(e){}}
+    if(!f)try{f=turf.lineString(coords,props)}catch(e){}
+   }
+   if(f){const clipped=osmClipFeatureToBoundary(f,boundary);for(const cf of clipped)fs.push(cf)}
+  }
+  if(!fs.length)throw Error('No matching mapped features were found inside the selected boundary. Try other categories or a larger boundary.');
+  const prefix=$('osmPrefix').value.trim()||'OSM Extract';
+  // Create separate layers by OSM category, preserving original OSM tags as attributes.
+  const groups=new Map();
+  fs.forEach(f=>{const p=f.properties||{};let group='Other';if(p.highway)group='Roads';else if(p.railway)group='Railways';else if(p.waterway)group='Waterways';else if(p.place)group='Places';else if(p.building)group='Buildings';else if(p.amenity)group='Amenities';else if(p.natural==='water')group='Water bodies';else if(p.landuse||p.natural)group='Land use / natural';if(!groups.has(group))groups.set(group,[]);groups.get(group).push(f)});
+  let total=0;for(const [group,features] of groups){addLayer(prefix+' — '+group,{type:'FeatureCollection',features},colors[layers.length%colors.length],false,true);total+=features.length}
+  try{const last=layers[layers.length-1];map.fitBounds(last.leaflet.getBounds(),{padding:[18,18],maxZoom:14})}catch(e){}
+  out.textContent='Completed: '+total+' clipped features in '+groups.size+' vector layer(s). Lines and polygon features are cut to the selected boundary; original OSM tags are retained as attributes.';
+  status('OSM extraction complete · '+total+' features · '+groups.size+' layers');
+ }catch(e){out.textContent='Extraction failed: '+e.message;alert(e.message)}
+ finally{btn.disabled=false;btn.textContent='Extract selected features'}
+};
+
+$('helpBtn').onclick=()=>modal('GIS Idris — Stage 5','<p><b>Layout:</b> Layers panel on the left; everything else is inside the single TOOLS panel on the right (tap a heading to expand it). Header: Add Data, Basemap on/off, Nigeria Data, Search (place name or “lat, lon”), Save, Open. The My Location control has been removed.</p><p>Includes satellite/terrain/no-basemap modes, polygon-based imagery masking, vector import (GeoJSON, KML, GPX, CSV, zipped shapefiles), layer ordering/rename/styling, editable attribute table, WGS 84 / UTM / Minna Nigeria-belt coordinates, go-to-coordinate, distance and area measurement, drawing tools, Turf.js geoprocessing with progress and cancel, .gisidris projects, Layout View with scale bar and print/PDF, plus vector generation and spatial pattern analysis (random points, mean centre, standard distance, nearest-neighbour index, point-density grid, and point counts in polygons). Attribute queries, field calculator, selection-to-layer, and editable attribute tables are available. Minna belt parameters use the standard 3-parameter shift (-92,-93,122): confirm against known control before official survey use. Validate geoprocessing results on small test data first.</p>',()=>{});
+
+window.addEventListener('resize',()=>setTimeout(()=>{map.invalidateSize()},60));
+if(small())document.body.classList.add('layers-closed');
+basemapLabel();
+if(map.getZoom()>17)map.setZoom(17);
+$('vectorTool').onchange();
+
+// Start with a print-ready A4 portrait layout.
+if($('pageSize'))$('pageSize').value='A4';
+if($('pageOrientation'))$('pageOrientation').value='portrait';
+setViewMode(small()?'data':'layout');
+refreshLayoutOverlays();
+status('GIS Idris ready · A4 portrait layout · WGS84 storage');drawImageryMask();
+})();
+
+
+window.addEventListener('error', function(ev) {
+  try {
+    const s = document.getElementById('status');
+    if (s) s.textContent = 'Application error: ' + (ev.message || 'unknown error') + ' — reload the page if controls stop responding.';
+  } catch (_) {}
+});
+
+</script></body></html>
